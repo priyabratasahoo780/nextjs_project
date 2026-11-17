@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import BookingStatus, { BookingStatusType } from './booking-status';
+import { CalendarIcon, ClockIcon, MapPinIcon } from '../ui/icons';
 
 export interface BookingCardData {
   id: string;
@@ -34,9 +35,18 @@ export default function BookingCard({ booking, onCancel }: BookingCardProps) {
         </h3>
 
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-1">
-          <span>📅 {booking.date}</span>
-          <span>⏱ {booking.timeSlot}</span>
-          <span>📍 {booking.location}</span>
+          <span className="flex items-center gap-1.5">
+            <CalendarIcon size={13} className="text-slate-400" />
+            <span>{booking.date}</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <ClockIcon size={13} className="text-slate-400" />
+            <span>{booking.timeSlot}</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <MapPinIcon size={13} className="text-slate-400" />
+            <span>{booking.location}</span>
+          </span>
         </div>
       </div>
 
