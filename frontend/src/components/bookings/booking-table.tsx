@@ -1,21 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
-import BookingStatus, { BookingStatusType } from './booking-status';
-
-export interface BookingRow {
-  id: string;
-  userName?: string;
-  department?: string;
-  resourceTitle: string;
-  category: string;
-  location: string;
-  date: string;
-  timeSlot: string;
-  status: BookingStatusType;
-}
+import { Booking } from '../../types/booking';
+import BookingStatusBadge from './booking-status';
 
 interface BookingTableProps {
-  bookings: BookingRow[];
+  bookings: Booking[];
   isAdmin?: boolean;
   onCancel?: (id: string) => void;
   onApprove?: (id: string) => void;
@@ -31,19 +20,19 @@ export default function BookingTable({
 }: BookingTableProps) {
   if (bookings.length === 0) {
     return (
-      <div className="bg-white p-12 text-center rounded-xl border border-slate-200">
+      <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 shadow-xs">
         <p className="text-slate-500 text-sm">No reservations found.</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase font-semibold border-b border-slate-200">
             <tr>
-              <th className="px-6 py-3.5">ID</th>
+              <th className="px-6 py-3.5">Reference</th>
               {isAdmin && <th className="px-6 py-3.5">User</th>}
               <th className="px-6 py-3.5">Resource</th>
               <th className="px-6 py-3.5">Date & Time</th>
@@ -55,7 +44,7 @@ export default function BookingTable({
             {bookings.map((item) => (
               <tr key={item.id} className="hover:bg-slate-50/50 transition">
                 <td className="px-6 py-4 font-mono text-xs font-semibold text-slate-500">
-                  {item.id}
+                  {item.bookingReference || item.id}
                 </td>
 
                 {isAdmin && (
@@ -66,17 +55,19 @@ export default function BookingTable({
                 )}
 
                 <td className="px-6 py-4">
-                  <p className="font-semibold text-slate-900">{item.resourceTitle}</p>
-                  <p className="text-xs text-slate-400">{item.location} • {item.category}</p>
+                  <p className="font-semibold text-slate-900">{item.resourceName}</p>
+                  <p className="text-xs text-slate-400">
+                    {item.location} • {item.category} (Qty: {item.quantity})
+                  </p>
                 </td>
 
                 <td className="px-6 py-4 text-xs text-slate-600">
                   <p className="font-medium text-slate-800">{item.date}</p>
-                  <p className="text-slate-500">{item.timeSlot}</p>
+                  <p className="text-slate-500">{item.startTime} - {item.endTime}</p>
                 </td>
 
                 <td className="px-6 py-4">
-                  <BookingStatus status={item.status} />
+                  <BookingStatusBadge status={item.status} />
                 </td>
 
                 <td className="px-6 py-4 text-right space-x-2">
@@ -105,7 +96,7 @@ export default function BookingTable({
                     </button>
                   )}
 
-                  {!isAdmin && (item.status === 'Confirmed' || item.status === 'Pending') && onCancel && (
+                  {!isAdmin && (item.status === 'Approved' || item.status === 'Pending') && onCancel && (
                     <button
                       onClick={() => onCancel(item.id)}
                       className="text-xs font-semibold text-red-600 hover:text-red-800 cursor-pointer"
@@ -122,4 +113,3 @@ export default function BookingTable({
     </div>
   );
 }
-
