@@ -1,66 +1,89 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ResourceCategory, ResourceStatus } from '../../types/resource';
+import { Resource, ResourceCategory, ResourceStatus } from '../../types/resource';
 import { RESOURCE_CATEGORIES, CAMPUS_LOCATIONS } from '../../lib/constants';
 
-interface ResourceFormData {
-  name: string;
-  category: ResourceCategory;
-  location: string;
-  status: ResourceStatus;
-  capacity?: number;
-  description: string;
-  features: string;
-  requiresApproval: boolean;
-  maxDurationHours: number;
-}
-
 interface ResourceFormProps {
-  initialData?: Partial<ResourceFormData>;
-  onSubmit: (data: ResourceFormData) => void;
+  initialData?: Partial<Resource>;
+  onSubmit: (data: Omit<Resource, 'id'> & { id?: string }) => void;
   isLoading?: boolean;
+  onCancel?: () => void;
+  title?: string;
 }
 
 export default function ResourceForm({
   initialData,
   onSubmit,
   isLoading,
+  onCancel,
+  title = 'Resource Information',
 }: ResourceFormProps) {
-  const [formData, setFormData] = useState<ResourceFormData>({
+  const [formData, setFormData] = useState({
+    id: initialData?.id,
     name: initialData?.name || '',
-    category: initialData?.category || 'Computing',
+    category: (initialData?.category as ResourceCategory) || 'Cameras',
     location: initialData?.location || CAMPUS_LOCATIONS[0],
-    status: initialData?.status || 'Available',
-    capacity: initialData?.capacity || 1,
+    totalQuantity: initialData?.totalQuantity ?? 1,
+    availableQuantity: initialData?.availableQuantity ?? (initialData?.totalQuantity ?? 1),
+    status: (initialData?.status as ResourceStatus) || 'Available',
     description: initialData?.description || '',
-    features: initialData?.features || '',
+    imageUrl:
+      initialData?.imageUrl ||
+      'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+    features: initialData?.features?.join(', ') || '',
+    rules: initialData?.rules?.join(', ') || '',
     requiresApproval: initialData?.requiresApproval ?? true,
-    maxDurationHours: initialData?.maxDurationHours || 3,
+    maxDurationHours: initialData?.maxDurationHours || 4,
+    contactEmail: initialData?.contactEmail || 'admin@resourcehub.edu',
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData);
+    const featuresArray = formData.features
+      .split(',')
+      .map((f) => f.trim())
+      .filter(Boolean);
+
+    const rulesArray = formData.rules
+      .split(',')
+      .map((r) => r.trim())
+      .filter(Boolean);
+
+    onSubmit({
+      ...formData,
+      features: featuresArray,
+      rules: rulesArray,
+      totalQuantity: Number(formData.totalQuantity),
+      availableQuantity: Number(formData.availableQuantity),
+      maxDurationHours: Number(formData.maxDurationHours),
+    });
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-5">
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-          Resource Name *
-        </label>
-        <input
-          type="text"
-          required
-          value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder="e.g. AI Research Supercomputing Cluster"
-          className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
-        />
+    <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+      <div className="border-b border-slate-100 pb-4">
+        <h2 className="text-xl font-bold text-slate-900">{title}</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          Specify equipment specifications, allocation rules, and catalog details.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            Resource Name *
+          </label>
+          <input
+            type="text"
+            required
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder="e.g. Sony FX3 Full-Frame Cinema Camera Kit"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+          />
+        </div>
+
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
             Category *
@@ -68,7 +91,7 @@ export default function ResourceForm({
           <select
             value={formData.category}
             onChange={(e) => setFormData({ ...formData, category: e.target.value as ResourceCategory })}
-            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           >
             {RESOURCE_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
@@ -80,97 +103,165 @@ export default function ResourceForm({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Initial Status
+            Status *
           </label>
           <select
             value={formData.status}
             onChange={(e) => setFormData({ ...formData, status: e.target.value as ResourceStatus })}
-            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           >
             <option value="Available">Available</option>
+            <option value="Partially Available">Partially Available</option>
+            <option value="Unavailable">Unavailable</option>
             <option value="Maintenance">Maintenance</option>
-            <option value="Reserved">Reserved</option>
           </select>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
             Location *
           </label>
-          <input
-            type="text"
-            required
+          <select
             value={formData.location}
             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-            placeholder="e.g. Block A, Room 302"
-            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          >
+            {CAMPUS_LOCATIONS.map((loc) => (
+              <option key={loc} value={loc}>
+                {loc}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            Image URL
+          </label>
+          <input
+            type="url"
+            value={formData.imageUrl}
+            onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+            placeholder="https://images.unsplash.com/..."
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Max Seating / User Capacity
+            Total Inventory Units *
           </label>
           <input
             type="number"
             min={1}
-            value={formData.capacity}
-            onChange={(e) => setFormData({ ...formData, capacity: parseInt(e.target.value) || 1 })}
-            className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            required
+            value={formData.totalQuantity}
+            onChange={(e) => {
+              const total = parseInt(e.target.value) || 1;
+              setFormData({
+                ...formData,
+                totalQuantity: total,
+                availableQuantity: Math.min(formData.availableQuantity, total),
+              });
+            }}
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            Available Units *
+          </label>
+          <input
+            type="number"
+            min={0}
+            max={formData.totalQuantity}
+            required
+            value={formData.availableQuantity}
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                availableQuantity: Math.min(parseInt(e.target.value) || 0, formData.totalQuantity),
+              })
+            }
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
       </div>
 
       <div>
         <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-          Description
+          Description *
         </label>
         <textarea
           rows={3}
+          required
           value={formData.description}
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
           placeholder="Brief details about hardware capabilities, allowed activities, or guidelines..."
-          className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
         />
       </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-          Features (Comma separated)
-        </label>
-        <input
-          type="text"
-          value={formData.features}
-          onChange={(e) => setFormData({ ...formData, features: e.target.value })}
-          placeholder="e.g. 4K Dual Displays, Gigabit Wi-Fi, Soldering Station"
-          className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            Features (Comma separated)
+          </label>
+          <input
+            type="text"
+            value={formData.features}
+            onChange={(e) => setFormData({ ...formData, features: e.target.value })}
+            placeholder="e.g. 4K 120p, CFexpress Dual Slot, XLR Handle"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            Usage Rules (Comma separated)
+          </label>
+          <input
+            type="text"
+            value={formData.rules}
+            onChange={(e) => setFormData({ ...formData, rules: e.target.value })}
+            placeholder="e.g. Requires lab clearance, Pack cables securely"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          />
+        </div>
       </div>
 
-      <div className="flex items-center gap-3 pt-2">
-        <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-700">
+      <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
+        <label className="flex items-center gap-2.5 cursor-pointer text-sm text-slate-700">
           <input
             type="checkbox"
             checked={formData.requiresApproval}
             onChange={(e) => setFormData({ ...formData, requiresApproval: e.target.checked })}
-            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-4 w-4 cursor-pointer"
           />
-          <span>Requires Faculty / Admin Approval for bookings</span>
+          <span className="font-medium">Requires supervisor / lab staff sign-off</span>
         </label>
-      </div>
 
-      <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-sm rounded-lg shadow-sm transition"
-        >
-          {isLoading ? 'Saving...' : 'Save Resource'}
-        </button>
+        <div className="flex items-center gap-3">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium text-xs rounded-lg transition cursor-pointer"
+            >
+              Cancel
+            </button>
+          )}
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs rounded-lg shadow-sm transition cursor-pointer"
+          >
+            {isLoading ? 'Saving...' : 'Save Resource'}
+          </button>
+        </div>
       </div>
     </form>
   );
 }
-
