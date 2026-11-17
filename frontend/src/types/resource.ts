@@ -1,12 +1,12 @@
 export type ResourceCategory =
-  | 'Computing'
-  | 'Audio/Visual'
-  | 'Lab Equipment'
-  | 'Rooms & Spaces'
-  | 'Sports & Recreation'
-  | 'Other';
+  | 'Cameras'
+  | 'Laptops'
+  | 'Projectors'
+  | 'Meeting Rooms'
+  | 'Laboratory Equipment'
+  | 'Sports Equipment';
 
-export type ResourceStatus = 'Available' | 'Booked' | 'Maintenance' | 'Reserved';
+export type ResourceStatus = 'Available' | 'Partially Available' | 'Unavailable' | 'Maintenance';
 
 export interface ResourceSpecification {
   key: string;
@@ -18,15 +18,16 @@ export interface Resource {
   name: string;
   category: ResourceCategory;
   location: string;
+  totalQuantity: number;
+  availableQuantity: number;
   status: ResourceStatus;
-  capacity?: number;
   description: string;
-  imageUrl?: string;
+  imageUrl: string;
   features: string[];
   specifications?: ResourceSpecification[];
+  rules?: string[];
   requiresApproval?: boolean;
   maxDurationHours?: number;
-  availableDays?: string[];
   contactEmail?: string;
 }
 
@@ -35,5 +36,5 @@ export interface ResourceFilterParams {
   status?: ResourceStatus | 'All';
   searchQuery?: string;
   location?: string;
+  sortBy?: 'name-asc' | 'name-desc' | 'availability' | 'quantity';
 }
-

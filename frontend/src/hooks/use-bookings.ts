@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Booking, BookingStatus, CreateBookingInput } from '../types/booking';
-import { bookingService } from '../services/booking-service';
 import { bookingStore } from '../store/booking-store';
 
 export function useBookings(filters?: {
@@ -10,11 +9,10 @@ export function useBookings(filters?: {
   resourceId?: string;
   status?: BookingStatus;
 }) {
-  const [bookings, setBookings] = useState<Booking[]>(() => bookingStore.getState().bookings);
+  const [bookings, setBookings] = useState<Booking[]>(() => bookingStore.getAll());
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Subscribe to central booking store updates
   useEffect(() => {
     const unsubscribe = bookingStore.subscribe((state) => {
       let filtered = state.bookings;
@@ -33,40 +31,23 @@ export function useBookings(filters?: {
     return () => unsubscribe();
   }, [filters?.userId, filters?.resourceId, filters?.status]);
 
-  const fetchBookings = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const data = await bookingService.getBookings(filters);
-      setBookings(data);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch bookings');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [filters]);
-
   const createBooking = async (input: CreateBookingInput): Promise<Booking> => {
-    const newBooking = await bookingService.createBooking(input);
-    bookingStore.addBooking(newBooking);
-    return newBooking;
+    const res = bookingStore.createBooking(input);
+    if (!res.success || !res.booking) {
+      throw new Error(res.error || 'Failed to create booking.');
+    }
+    return res.booking;
   };
 
   const cancelBooking = async (id: string): Promise<boolean> => {
-    const success = await bookingService.cancelBooking(id);
-    if (success) {
-      bookingStore.cancelBooking(id);
-    }
-    return success;
+    return bookingStore.cancelBooking(id);
   };
 
   return {
     bookings,
     isLoading,
     error,
-    refetch: fetchBookings,
     createBooking,
     cancelBooking,
   };
 }
-

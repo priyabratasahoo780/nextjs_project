@@ -13,8 +13,6 @@ import {
   UsersIcon,
   AnalyticsIcon,
   SettingsIcon,
-  ArrowLeftIcon,
-  LogOutIcon,
 } from '@/components/ui/icons';
 
 export interface NavItem {
@@ -45,41 +43,45 @@ const defaultAdminNav: NavItem[] = [
 export default function Sidebar({
   navItems = defaultAdminNav,
   title = 'ResourceHub',
-  subtitle = 'Admin Portal',
+  subtitle = 'ADMIN PORTAL',
 }: SidebarProps) {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 min-h-screen">
-      <div className="h-16 flex items-center px-6 border-b border-slate-800 gap-3">
-        <span className="h-8 w-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
+    <aside className="w-64 bg-[#0a1128] text-slate-300 flex flex-col shrink-0 min-h-screen border-r border-slate-800/60 select-none">
+      {/* Brand Header */}
+      <div className="h-20 flex items-center px-6 gap-3">
+        <div className="h-10 w-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-blue-500/20">
           R
-        </span>
+        </div>
         <div>
-          <span className="font-bold text-white text-base block leading-tight">{title}</span>
+          <span className="font-bold text-white text-lg block leading-tight">{title}</span>
           {subtitle && (
-            <span className="text-[10px] text-blue-400 font-semibold uppercase tracking-wider">
+            <span className="text-[11px] text-blue-500 font-bold uppercase tracking-wider">
               {subtitle}
             </span>
           )}
         </div>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1 text-sm overflow-y-auto">
+      {/* Navigation List */}
+      <nav className="flex-1 px-3 py-2 space-y-1 text-sm overflow-y-auto">
         {navItems.map((item) => {
-          const isActive = pathname === item.href || (item.href !== '/admin/dashboard' && pathname?.startsWith(item.href));
+          const isActive =
+            pathname === item.href ||
+            (item.href !== '/admin/dashboard' && pathname?.startsWith(item.href));
           const Icon = item.icon;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-lg transition font-medium ${
+              className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors font-medium text-sm ${
                 isActive
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                  ? 'bg-blue-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3.5">
                 <Icon size={18} className={isActive ? 'text-white' : 'text-slate-400'} />
                 <span>{item.label}</span>
               </div>
@@ -93,21 +95,26 @@ export default function Sidebar({
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-800 space-y-2">
+      {/* Footer Switch & Admin Card */}
+      <div className="p-4 border-t border-slate-800/60 space-y-3">
         <Link
           href="/dashboard"
-          className="flex items-center gap-2 text-xs text-slate-400 hover:text-slate-200 transition py-1"
+          className="w-full py-2.5 px-3 rounded-lg bg-slate-800/70 hover:bg-slate-800 text-slate-200 text-xs font-medium text-center flex items-center justify-center gap-2 border border-slate-700/40 transition-colors shadow-sm"
         >
-          <ArrowLeftIcon size={14} />
-          <span>Back to User App</span>
+          <span>&larr; Switch to User View</span>
         </Link>
-        <Link
-          href="/login"
-          className="flex items-center gap-2 text-xs text-rose-400 hover:text-rose-300 transition py-1"
-        >
-          <LogOutIcon size={14} />
-          <span>Sign Out</span>
-        </Link>
+
+        <div className="flex items-center gap-3 pt-2">
+          <div className="relative shrink-0">
+            <div className="w-10 h-10 rounded-full bg-slate-900 border-2 border-blue-500 flex items-center justify-center text-white font-bold text-sm shadow">
+              N
+            </div>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-white truncate leading-tight">Administrator</p>
+            <p className="text-xs text-slate-400 truncate">admin@resourcehub.edu</p>
+          </div>
+        </div>
       </div>
     </aside>
   );

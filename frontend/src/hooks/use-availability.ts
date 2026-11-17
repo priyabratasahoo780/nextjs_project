@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { AvailabilitySlot } from '../types/booking';
+import { TimeSlotAvailability } from '../types/booking';
 import { bookingService } from '../services/booking-service';
 
 export function useAvailability(resourceId: string, date: string) {
-  const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
+  const [slots, setSlots] = useState<TimeSlotAvailability[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -17,7 +17,7 @@ export function useAvailability(resourceId: string, date: string) {
     try {
       setIsLoading(true);
       setError(null);
-      const data = await bookingService.checkAvailability(resourceId, date);
+      const data = await bookingService.getTimeSlotsAvailability(resourceId, date);
       setSlots(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to check slot availability');
@@ -37,4 +37,3 @@ export function useAvailability(resourceId: string, date: string) {
     refreshAvailability: checkAvailability,
   };
 }
-

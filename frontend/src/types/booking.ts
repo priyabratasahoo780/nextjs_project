@@ -1,53 +1,57 @@
 export type BookingStatus =
-  | 'Confirmed'
   | 'Pending'
-  | 'Active'
-  | 'Completed'
+  | 'Approved'
+  | 'Rejected'
   | 'Cancelled'
-  | 'Rejected';
-
-export interface TimeSlot {
-  start: string;
-  end: string;
-  label?: string;
-  isAvailable?: boolean;
-}
+  | 'Completed';
 
 export interface Booking {
   id: string;
+  bookingReference: string;
   resourceId: string;
-  resourceTitle: string;
+  resourceName: string;
   category: string;
   userId: string;
   userName: string;
   userEmail: string;
-  department?: string;
+  department: string;
   date: string;
-  timeSlot: string;
-  startTime?: string;
-  endTime?: string;
+  startTime: string;
+  endTime: string;
+  quantity: number;
   purpose: string;
   status: BookingStatus;
-  attendeesCount?: number;
-  specialRequests?: string;
+  adminNotes?: string;
   location: string;
   createdAt: string;
   updatedAt?: string;
+  // Issue & Return tracking
+  issuedAt?: string;
+  expectedReturnDate?: string;
+  actualReturnDate?: string;
+  returnedCondition?: 'Excellent' | 'Good' | 'Damaged' | 'Missing';
+  returnRemarks?: string;
 }
 
 export interface CreateBookingInput {
   resourceId: string;
   date: string;
-  timeSlot: string;
+  startTime: string;
+  endTime: string;
+  quantity: number;
   purpose: string;
-  attendeesCount?: number;
-  specialRequests?: string;
+  userId?: string;
+  userName?: string;
+  userEmail?: string;
+  department?: string;
+  resourceName?: string;
 }
 
-export interface AvailabilitySlot {
-  timeSlot: string;
+export interface TimeSlotAvailability {
+  slot: string;
+  startTime: string;
+  endTime: string;
+  bookedQuantity: number;
+  remainingQuantity: number;
   isAvailable: boolean;
-  bookedBy?: string;
-  bookingId?: string;
 }
-

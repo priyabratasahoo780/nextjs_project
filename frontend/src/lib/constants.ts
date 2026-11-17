@@ -1,22 +1,21 @@
 export const APP_NAME = 'ResourceHub';
-export const APP_DESCRIPTION = 'Smart Campus & Lab Resource Booking and Inventory Management Platform';
+export const APP_DESCRIPTION = 'Smart Equipment & Resource Booking Platform';
 
 export const RESOURCE_CATEGORIES = [
-  'Computing',
-  'Audio/Visual',
-  'Lab Equipment',
-  'Rooms & Spaces',
-  'Sports & Recreation',
-  'Other',
+  'Cameras',
+  'Laptops',
+  'Projectors',
+  'Meeting Rooms',
+  'Laboratory Equipment',
+  'Sports Equipment',
 ] as const;
 
 export const BOOKING_STATUSES = [
-  'Confirmed',
   'Pending',
-  'Active',
-  'Completed',
-  'Cancelled',
+  'Approved',
   'Rejected',
+  'Cancelled',
+  'Completed',
 ] as const;
 
 export const USER_ROLES = [
@@ -27,34 +26,35 @@ export const USER_ROLES = [
   'Lab Assistant',
 ] as const;
 
-export const STANDARD_TIME_SLOTS = [
-  '08:00 AM - 09:30 AM',
-  '09:30 AM - 11:00 AM',
-  '11:00 AM - 12:30 PM',
-  '12:30 PM - 02:00 PM',
-  '02:00 PM - 03:30 PM',
-  '03:30 PM - 05:00 PM',
-  '05:00 PM - 06:30 PM',
-  '06:30 PM - 08:00 PM',
-] as const;
-
-export const DEPARTMENTS = [
-  'Computer Science & Engineering',
-  'Electronics & Communication',
-  'Mechanical Engineering',
-  'Civil Engineering',
-  'Applied Physics & Chemistry',
-  'Design & Architecture',
-  'Business & Management',
+export const STANDARD_TIME_OPTIONS = [
+  '08:00 AM',
+  '09:00 AM',
+  '10:00 AM',
+  '11:00 AM',
+  '12:00 PM',
+  '01:00 PM',
+  '02:00 PM',
+  '03:00 PM',
+  '04:00 PM',
+  '05:00 PM',
+  '06:00 PM',
+  '07:00 PM',
+  '08:00 PM',
 ] as const;
 
 export const CAMPUS_LOCATIONS = [
-  'Turing Computer Lab (Block A - 2nd Floor)',
-  'Robotics & AI Innovation Hub (Block B - 1st Floor)',
-  'Main Auditorium (Main Complex - Ground Floor)',
-  'Media & Broadcast Production Studio (Block C - 3rd Floor)',
-  'Physics & Optics Advanced Lab (Science Wing - Room 104)',
-  'Seminar Hall 1 (Block D - 2nd Floor)',
-  'Conference Room Alpha (Admin Building - 4th Floor)',
+  'Main Media Center - Room 102',
+  'Computer Science Dept - Lab 3B',
+  'Innovation & Robotics Lab - Bay 4',
+  'Academic Conference Block - 2nd Floor',
+  'Science Building - Optics Room 204',
+  'Sports Complex - Equipment Desk',
+  'Auditorium Complex - Stage Wing',
 ] as const;
 
+export const RETURN_CONDITIONS = [
+  'Excellent',
+  'Good',
+  'Damaged',
+  'Missing',
+] as const;
