@@ -1,8 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { authStore } from '@/store/auth-store';
+import { User } from '@/types/user';
 
 export default function UserLayoutWrapper({
   children,
@@ -10,6 +12,15 @@ export default function UserLayoutWrapper({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    setCurrentUser(authStore.getState().user);
+    const unsubscribe = authStore.subscribe((state) => {
+      setCurrentUser(state.user);
+    });
+    return () => unsubscribe();
+  }, []);
 
   const navLinks = [
     { label: 'Dashboard', href: '/dashboard' },
@@ -52,6 +63,14 @@ export default function UserLayoutWrapper({
           </div>
 
           <div className="flex items-center gap-3">
+            {currentUser?.universityName && (
+              <span className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                🏛️ {currentUser.universityName}
+                {currentUser.universityCode && (
+                  <span className="text-[10px] text-blue-500 font-mono">({currentUser.universityCode})</span>
+                )}
+              </span>
+            )}
             <Link
               href="/bookings/new"
               className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
