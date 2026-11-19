@@ -1,36 +1,86 @@
 # Dependencies
 node_modules/
+*/node_modules/
 .pnp
-.pnp.js
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 
-# Environment variables
+# Environment variables & secrets (preserve example files)
 .env
+.env*.local
+.env.development.local
+.env.test.local
+.env.production.local
 .env.local
-.env.*.local
+*.env
+backend/.env
+frontend/.env.local
+frontend/.env*.local
 !.env.example
+!backend/.env.example
+!frontend/.env.example
 
-# Next.js & TypeScript build outputs
+# Next.js, Webpack, & build outputs
 .next/
+*/.next/
 out/
+*/out/
 build/
+*/build/
 dist/
+*/dist/
+.turbo/
+.vercel/
+
+# TypeScript & Cache
 *.tsbuildinfo
 next-env.d.ts
+.eslintcache
+.cache/
 
-# Logs
+# Logs & Runtime
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-*.log
+.pnpm-debug.log*
+pids
+*.pid
+*.seed
+*.pid.lock
 
-# OS & IDE temporary files
+# Testing & Coverage
+coverage/
+*/coverage/
+*.lcov
+
+# OS & Editor temporary files
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
 .vscode/
 .idea/
 *.swp
 *.swo
+*.sublime-workspace
+*.sublime-project
 
-# AI & Agent files
+# Certificates, Keys & Secrets
+*.pem
+*.key
+*.cert
+
+# Temporary & agent scratch files
+.tmp/
+.temp/
+*.tmp
 AGENTS.md
 *.agent
