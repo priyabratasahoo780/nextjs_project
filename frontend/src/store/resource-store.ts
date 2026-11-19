@@ -3,9 +3,27 @@
 import { Resource, ResourceFilterParams } from '../types/resource';
 import { mockResources } from '../data/mock-resources';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+
 interface ResourceStoreState {
   resources: Resource[];
   isLoading: boolean;
+}
+
+function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const direct = localStorage.getItem('token');
+    if (direct) return direct;
+    const stored = localStorage.getItem('resourcehub_auth');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return parsed.token || null;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 let currentState: ResourceStoreState = {
@@ -17,6 +35,71 @@ const listeners = new Set<(state: ResourceStoreState) => void>();
 
 function notify() {
   listeners.forEach((listener) => listener(currentState));
+}
+
+export async function fetchResourcesFromApi(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const token = getAuthToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${API_URL}/resources?limit=100`, { headers });
+    if (!res.ok) return;
+    const json = await res.json();
+    if (json?.data?.resources && Array.isArray(json.data.resources)) {
+      const backendResources: Resource[] = json.data.resources.map((r: any) => {
+        const specs = Array.isArray(r.specifications) ? r.specifications : [];
+        const usable = r.usableQuantity ?? r.totalQuantity;
+        let status: Resource['status'] = 'Available';
+        if (!r.isActive || r.maintenanceQuantity > 0) {
+          status = 'Maintenance';
+        } else if (usable === 0) {
+          status = 'Unavailable';
+        } else if (usable < r.totalQuantity) {
+          status = 'Partially Available';
+        }
+        return {
+          id: r._id || r.id,
+          name: r.name,
+          description: r.description,
+          category: r.category,
+          imageUrl: r.images?.[0] || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+          location: r.location,
+          totalQuantity: r.totalQuantity,
+          availableQuantity: usable,
+          status,
+          features: r.features || [],
+          specifications: specs,
+          rules: r.usageInstructions || r.rules || [],
+          requiresApproval: r.requiresApproval ?? true,
+          maxDurationHours: r.maxDurationHours ?? 8,
+        };
+      });
+
+      if (backendResources.length > 0) {
+        currentState = {
+          ...currentState,
+          resources: backendResources,
+          isLoading: false,
+        };
+        notify();
+      }
+    }
+  } catch (err) {
+    console.warn('Backend API not reachable for resource sync', err);
+  }
+}
+
+// Automatically sync when running in browser
+if (typeof window !== 'undefined') {
+  setTimeout(() => {
+    fetchResourcesFromApi();
+  }, 50);
 }
 
 export const resourceStore = {
@@ -56,6 +139,33 @@ export const resourceStore = {
       resources: [resource, ...currentState.resources],
     };
     notify();
+
+    // Async backend synchronization
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('token');
+      if (token) {
+        fetch(`${API_URL}/resources`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            name: resource.name,
+            description: resource.description,
+            category: resource.category,
+            location: resource.location,
+            totalQuantity: resource.totalQuantity,
+            features: resource.features,
+            specifications: resource.specifications || [],
+            usageInstructions: resource.rules || [],
+            requiresApproval: resource.requiresApproval,
+            maxDurationHours: resource.maxDurationHours,
+          }),
+        }).catch((e) => console.warn('Could not sync created resource to backend', e));
+      }
+    }
+
     return resource;
   },
 

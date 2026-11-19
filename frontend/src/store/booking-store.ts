@@ -1,9 +1,18 @@
 'use client';
 
-import { Booking, BookingStatus, CreateBookingInput, TimeSlotAvailability } from '../types/booking';
+import {
+  Booking,
+  BookingStatus,
+  CreateBookingInput,
+  TimeSlotAvailability,
+  AvailabilityResult,
+} from '../types/booking';
 import { mockBookings } from '../data/mock-bookings';
 import { resourceStore } from './resource-store';
+import { authStore } from './auth-store';
 import { STANDARD_TIME_OPTIONS } from '../lib/constants';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 interface BookingStoreState {
   bookings: Booking[];
@@ -11,8 +20,113 @@ interface BookingStoreState {
   isLoading: boolean;
 }
 
+const STORAGE_KEY = 'resourcehub_bookings_v3';
+
+function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const direct = localStorage.getItem('token');
+    if (direct) return direct;
+    const stored = localStorage.getItem('resourcehub_auth');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return parsed.token || null;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export async function fetchBookingsFromApi(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const token = getAuthToken();
+    if (!token) return;
+
+    let res = await fetch(`${API_URL}/bookings?limit=100`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (res.status === 403) {
+      res = await fetch(`${API_URL}/bookings/my-bookings?limit=100`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
+
+    if (!res.ok) return;
+
+    const json = await res.json();
+    const remoteBookings = json?.data?.bookings;
+    if (Array.isArray(remoteBookings)) {
+      const mappedBookings: Booking[] = remoteBookings.map((b: any) => ({
+        id: b._id || b.id,
+        bookingReference: b.bookingReference,
+        resourceId: typeof b.resourceId === 'object' ? b.resourceId?._id : b.resourceId,
+        resourceName: b.resourceName,
+        category: b.category,
+        resourceImageUrl: b.resourceImageUrl || (typeof b.resourceId === 'object' && b.resourceId?.images?.[0]) || (b.resourceName?.includes('MacBook') ? 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80' : b.resourceName?.includes('Cinema') || b.resourceName?.includes('FX3') ? 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80' : 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80'),
+        userId: typeof b.userId === 'object' ? b.userId?._id : b.userId,
+        userName: b.userName,
+        userEmail: b.userEmail,
+        department: b.department || '',
+        date: b.bookingDate ? new Date(b.bookingDate).toISOString().split('T')[0] : b.date,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        quantity: b.requestedQuantity || b.quantity,
+        purpose: b.purpose,
+        notes: b.notes,
+        status: (b.status ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase() : 'Pending') as BookingStatus,
+        adminNotes: b.adminNotes,
+        location: b.location || 'Campus Facilities',
+        createdAt: b.createdAt || new Date().toISOString(),
+        updatedAt: b.updatedAt || new Date().toISOString(),
+        issuedAt: b.issuedAt,
+        expectedReturnDate: b.expectedReturnDate,
+        actualReturnDate: b.actualReturnDate,
+      }));
+
+      currentState = {
+        ...currentState,
+        bookings: mappedBookings,
+      };
+      saveToStorage();
+      notify();
+    }
+  } catch (err) {
+    console.warn('Backend API not reachable for booking sync', err);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  setTimeout(() => {
+    fetchBookingsFromApi();
+  }, 100);
+}
+
+function loadInitialBookings(): Booking[] {
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Remove old mock/fake items with mock references like RHB-2026-0142
+          const realOnly = parsed.filter(
+            (b) => !b.id?.startsWith('BK-014') && !b.bookingReference?.startsWith('RHB-2026-014')
+          );
+          return realOnly;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not read bookings from localStorage', e);
+    }
+  }
+  return [];
+}
+
 let currentState: BookingStoreState = {
-  bookings: [...mockBookings],
+  bookings: loadInitialBookings(),
   selectedBooking: null,
   isLoading: false,
 };
@@ -23,10 +137,22 @@ function notify() {
   listeners.forEach((listener) => listener(currentState));
 }
 
+function saveToStorage() {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState.bookings));
+    } catch (e) {
+      console.warn('Could not save bookings to localStorage', e);
+    }
+  }
+}
+
+let refSequence = 125;
 function generateBookingRef(): string {
   const year = new Date().getFullYear();
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `BK-${year}-${rand}`;
+  refSequence += 1;
+  const seqStr = String(refSequence).padStart(5, '0');
+  return `RHB-${year}-${seqStr}`;
 }
 
 export const bookingStore = {
@@ -47,20 +173,23 @@ export const bookingStore = {
     return currentState.bookings.find((b) => b.id === id || b.bookingReference === id);
   },
 
-  /**
-   * Check if a requested quantity for a resource is available during date & time.
-   * Considers all 'Approved' and 'Pending' active reservations on that date.
-   */
+  
   checkAvailability(
     resourceId: string,
     date: string,
     startTime: string,
     endTime: string,
     requestedQuantity: number = 1
-  ): { isAvailable: boolean; remainingQuantity: number; totalQuantity: number; reason?: string } {
+  ): AvailabilityResult {
     const resource = resourceStore.getById(resourceId);
     if (!resource) {
-      return { isAvailable: false, remainingQuantity: 0, totalQuantity: 0, reason: 'Resource not found' };
+      return {
+        isAvailable: false,
+        remainingQuantity: 0,
+        totalQuantity: 0,
+        maxConcurrentBooked: 0,
+        reason: 'Resource could not be found.',
+      };
     }
 
     if (resource.status === 'Maintenance') {
@@ -68,37 +197,73 @@ export const bookingStore = {
         isAvailable: false,
         remainingQuantity: 0,
         totalQuantity: resource.totalQuantity,
-        reason: 'Resource is currently under maintenance',
+        maxConcurrentBooked: resource.totalQuantity,
+        reason: 'Resource is currently flagged for scheduled maintenance.',
       };
     }
 
-    // Overlapping active bookings
-    const overlappingBookings = currentState.bookings.filter((b) => {
+    const activeBookings = currentState.bookings.filter((b) => {
       if (b.resourceId !== resourceId) return false;
       if (b.date !== date) return false;
       if (b.status === 'Cancelled' || b.status === 'Rejected' || b.status === 'Completed') return false;
 
-      // Time overlap check: start < b.endTime && end > b.startTime
-      return startTime < b.endTime && endTime > b.startTime;
+      return b.startTime < endTime && b.endTime > startTime;
     });
 
-    const alreadyBookedQty = overlappingBookings.reduce((sum, b) => sum + b.quantity, 0);
-    const remainingQuantity = Math.max(0, resource.totalQuantity - alreadyBookedQty);
+    if (activeBookings.length === 0) {
+      const remainingQuantity = resource.totalQuantity;
+      return {
+        isAvailable: remainingQuantity >= requestedQuantity,
+        remainingQuantity,
+        totalQuantity: resource.totalQuantity,
+        maxConcurrentBooked: 0,
+      };
+    }
 
+    const boundaryPoints = new Set<string>();
+    boundaryPoints.add(startTime);
+    boundaryPoints.add(endTime);
+
+    for (const b of activeBookings) {
+      if (b.startTime > startTime && b.startTime < endTime) {
+        boundaryPoints.add(b.startTime);
+      }
+      if (b.endTime > startTime && b.endTime < endTime) {
+        boundaryPoints.add(b.endTime);
+      }
+    }
+
+    const sortedPoints = Array.from(boundaryPoints).sort();
+
+    let maxConcurrentBooked = 0;
+    for (let i = 0; i < sortedPoints.length - 1; i++) {
+      const subStart = sortedPoints[i];
+      const subEnd = sortedPoints[i + 1];
+
+      const concurrentQty = activeBookings
+        .filter((b) => b.startTime <= subStart && b.endTime >= subEnd)
+        .reduce((sum, b) => sum + b.quantity, 0);
+
+      if (concurrentQty > maxConcurrentBooked) {
+        maxConcurrentBooked = concurrentQty;
+      }
+    }
+
+    const remainingQuantity = Math.max(0, resource.totalQuantity - maxConcurrentBooked);
     const isAvailable = remainingQuantity >= requestedQuantity;
+
     return {
       isAvailable,
       remainingQuantity,
       totalQuantity: resource.totalQuantity,
+      maxConcurrentBooked,
       reason: isAvailable
         ? undefined
-        : `Only ${remainingQuantity} unit(s) remaining for this time window (requested ${requestedQuantity}).`,
+        : `Only ${remainingQuantity} unit(s) available concurrently during ${startTime} - ${endTime} (peak booked is ${maxConcurrentBooked} of ${resource.totalQuantity}).`,
     };
   },
 
-  /**
-   * Generates time slot availability list for a given resource and date.
-   */
+
   getTimeSlotsAvailability(resourceId: string, date: string): TimeSlotAvailability[] {
     const resource = resourceStore.getById(resourceId);
     if (!resource) return [];
@@ -114,7 +279,7 @@ export const bookingStore = {
         slot: slotLabel,
         startTime,
         endTime,
-        bookedQuantity: resource.totalQuantity - check.remainingQuantity,
+        bookedQuantity: check.maxConcurrentBooked,
         remainingQuantity: check.remainingQuantity,
         isAvailable: check.isAvailable,
       });
@@ -123,6 +288,82 @@ export const bookingStore = {
   },
 
   createBooking(input: CreateBookingInput): { success: boolean; booking?: Booking; error?: string } {
+
+    if (!input.resourceId) {
+      return { success: false, error: 'Please choose a resource to book.' };
+    }
+    if (!input.date) {
+      return { success: false, error: 'Please choose a booking date.' };
+    }
+    if (!input.startTime || !input.endTime) {
+      return { success: false, error: 'Please select both start and end times.' };
+    }
+    if (input.startTime >= input.endTime) {
+      return { success: false, error: 'End time must be after start time.' };
+    }
+    if (!input.quantity || input.quantity <= 0) {
+      return { success: false, error: 'Quantity must be at least 1 unit.' };
+    }
+    if (!input.purpose || !input.purpose.trim()) {
+      return { success: false, error: 'Please specify the booking purpose.' };
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (input.date < todayStr) {
+      return { success: false, error: 'Cannot book slots on past dates.' };
+    }
+
+    // Read Institutional Policy Settings
+    let maxLoans = 3;
+    let maxAdvanceDays = 30;
+    let autoApproveTier1 = true;
+    let requireApprovalLaptops = true;
+
+    if (typeof window !== 'undefined') {
+      try {
+        const rawSettings = localStorage.getItem('resourcehub_campus_settings');
+        if (rawSettings) {
+          const s = JSON.parse(rawSettings);
+          if (s.maxConcurrentActiveBookings) maxLoans = Number(s.maxConcurrentActiveBookings);
+          if (s.maxAdvanceBookingDays) maxAdvanceDays = Number(s.maxAdvanceBookingDays);
+          if (typeof s.autoApproveStudentTier1 === 'boolean') autoApproveTier1 = s.autoApproveStudentTier1;
+          if (typeof s.requireApprovalForLaptops === 'boolean') requireApprovalLaptops = s.requireApprovalForLaptops;
+        }
+      } catch (e) {
+        console.warn('Could not read campus settings', e);
+      }
+    }
+
+    // Check Advance Horizon Guardrail
+    const maxFutureDate = new Date();
+    maxFutureDate.setDate(maxFutureDate.getDate() + maxAdvanceDays);
+    const maxFutureDateStr = maxFutureDate.toISOString().split('T')[0];
+    if (input.date > maxFutureDateStr) {
+      return {
+        success: false,
+        error: `Reservation exceeds the campus advance booking horizon of ${maxAdvanceDays} days.`,
+      };
+    }
+
+    const currentUser = authStore.getState().user;
+    const borrowerId = input.userId || currentUser?.id;
+
+    // Check Borrower Quota Guardrail
+    if (borrowerId) {
+      const activeUserLoans = currentState.bookings.filter(
+        (b) =>
+          (b.userId === borrowerId || b.userEmail?.toLowerCase() === currentUser?.email?.toLowerCase()) &&
+          (b.status === 'Approved' || b.status === 'Pending')
+      ).length;
+
+      if (activeUserLoans >= maxLoans) {
+        return {
+          success: false,
+          error: `Borrower quota exceeded. You currently have ${activeUserLoans} active/pending reservations (Campus policy limit: max ${maxLoans} concurrent loans).`,
+        };
+      }
+    }
+
     const availability = this.checkAvailability(
       input.resourceId,
       input.date,
@@ -132,7 +373,7 @@ export const bookingStore = {
     );
 
     if (!availability.isAvailable) {
-      return { success: false, error: availability.reason || 'Requested slot is no longer available.' };
+      return { success: false, error: availability.reason || 'Insufficient inventory available for requested slot.' };
     }
 
     const resource = resourceStore.getById(input.resourceId);
@@ -140,22 +381,36 @@ export const bookingStore = {
       return { success: false, error: 'Resource could not be found.' };
     }
 
+    // Determine initial booking status based on automation rules
+    let initialStatus: Booking['status'] = 'Pending';
+    const isTier1LowContention = ['Projectors', 'Sports Equipment', 'General Inventory'].includes(resource.category);
+    const isHighValue = ['Cameras', 'Laptops', 'Laboratory Equipment'].includes(resource.category);
+
+    if (autoApproveTier1 && isTier1LowContention) {
+      initialStatus = 'Approved';
+    } else if (requireApprovalLaptops && isHighValue) {
+      initialStatus = 'Pending';
+    }
+
+    const ref = generateBookingRef();
     const newBooking: Booking = {
-      id: `BK-${Date.now().toString().slice(-4)}`,
-      bookingReference: generateBookingRef(),
+      id: `BK-${Date.now().toString().slice(-5)}`,
+      bookingReference: ref,
       resourceId: resource.id,
       resourceName: resource.name,
       category: resource.category,
-      userId: 'USR-101',
-      userName: 'Alex Morgan',
-      userEmail: 'alex.morgan@resourcehub.edu',
-      department: 'School of Media & Communication',
+      resourceImageUrl: resource.imageUrl,
+      userId: input.userId || currentUser?.id || 'USR-STUDENT',
+      userName: input.userName || currentUser?.name || 'Student Borrower',
+      userEmail: input.userEmail || currentUser?.email || 'student@campus.edu',
+      department: input.department || currentUser?.department || 'General Academic',
       date: input.date,
       startTime: input.startTime,
       endTime: input.endTime,
       quantity: input.quantity,
-      purpose: input.purpose,
-      status: resource.requiresApproval ? 'Pending' : 'Approved',
+      purpose: input.purpose.trim(),
+      notes: input.notes?.trim() || undefined,
+      status: initialStatus, 
       location: resource.location,
       createdAt: new Date().toISOString(),
     };
@@ -165,21 +420,75 @@ export const bookingStore = {
       bookings: [newBooking, ...currentState.bookings],
     };
 
-    // If auto-approved, deduct available quantity temporarily
-    if (newBooking.status === 'Approved') {
-      resourceStore.adjustAvailableQuantity(resource.id, -input.quantity);
+    saveToStorage();
+    notify();
+
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('token');
+      if (token) {
+        fetch(`${API_URL}/bookings`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            resourceId: newBooking.resourceId,
+            bookingDate: newBooking.date,
+            startTime: newBooking.startTime,
+            endTime: newBooking.endTime,
+            requestedQuantity: newBooking.quantity,
+            purpose: newBooking.purpose,
+            notes: newBooking.notes,
+          }),
+        }).catch((e) => console.warn('Could not sync booking creation to backend', e));
+      }
     }
 
-    notify();
     return { success: true, booking: newBooking };
   },
 
-  approveBooking(id: string, notes?: string): boolean {
-    const booking = currentState.bookings.find((b) => b.id === id);
+  cancelBooking(id: string): boolean {
+    const booking = this.getById(id);
     if (!booking) return false;
 
-    // Check if still available
-    const check = this.checkAvailability(
+
+    if (booking.status === 'Completed') {
+      return false;
+    }
+    if (booking.status !== 'Pending' && booking.status !== 'Approved') {
+      return false;
+    }
+
+    currentState = {
+      ...currentState,
+      bookings: currentState.bookings.map((b) =>
+        b.id === booking.id ? { ...b, status: 'Cancelled' as BookingStatus, updatedAt: new Date().toISOString() } : b
+      ),
+    };
+
+    saveToStorage();
+    notify();
+
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('token');
+      if (token) {
+        fetch(`${API_URL}/bookings/${booking.id}/cancel`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch((e) => console.warn('Could not sync booking cancellation to backend', e));
+      }
+    }
+
+    return true;
+  },
+
+  approveBooking(id: string, notes?: string): boolean {
+    const booking = this.getById(id);
+    if (!booking || booking.status !== 'Pending') return false;
+
+    // Re-check availability before approving
+    const availability = this.checkAvailability(
       booking.resourceId,
       booking.date,
       booking.startTime,
@@ -187,112 +496,130 @@ export const bookingStore = {
       booking.quantity
     );
 
-    if (!check.isAvailable && booking.status !== 'Approved') {
+    if (!availability.isAvailable) {
       return false;
     }
 
     currentState = {
       ...currentState,
       bookings: currentState.bookings.map((b) =>
-        b.id === id ? { ...b, status: 'Approved', adminNotes: notes || b.adminNotes, updatedAt: new Date().toISOString() } : b
+        b.id === id
+          ? {
+              ...b,
+              status: 'Approved' as BookingStatus,
+              adminNotes: notes || b.adminNotes,
+              updatedAt: new Date().toISOString(),
+            }
+          : b
       ),
     };
 
-    resourceStore.adjustAvailableQuantity(booking.resourceId, -booking.quantity);
+    saveToStorage();
     notify();
+
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('token');
+      if (token) {
+        fetch(`${API_URL}/bookings/${booking.id}/approve`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ adminNotes: notes }),
+        }).catch((e) => console.warn('Could not sync booking approval to backend', e));
+      }
+    }
+
     return true;
   },
 
-  rejectBooking(id: string, notes?: string): boolean {
-    const booking = currentState.bookings.find((b) => b.id === id);
+  rejectBooking(id: string, reason?: string): boolean {
+    const booking = this.getById(id);
     if (!booking) return false;
-
-    // If previously approved, restore quantity
-    if (booking.status === 'Approved') {
-      resourceStore.adjustAvailableQuantity(booking.resourceId, booking.quantity);
-    }
 
     currentState = {
       ...currentState,
       bookings: currentState.bookings.map((b) =>
-        b.id === id ? { ...b, status: 'Rejected', adminNotes: notes || b.adminNotes, updatedAt: new Date().toISOString() } : b
+        b.id === id
+          ? {
+              ...b,
+              status: 'Rejected' as BookingStatus,
+              adminNotes: reason || 'Booking request could not be accommodated.',
+              updatedAt: new Date().toISOString(),
+            }
+          : b
       ),
     };
 
+    saveToStorage();
     notify();
-    return true;
-  },
 
-  cancelBooking(id: string): boolean {
-    const booking = currentState.bookings.find((b) => b.id === id);
-    if (!booking) return false;
-
-    if (booking.status === 'Approved') {
-      resourceStore.adjustAvailableQuantity(booking.resourceId, booking.quantity);
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('token');
+      if (token) {
+        fetch(`${API_URL}/bookings/${booking.id}/reject`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ rejectionReason: reason || 'Booking request could not be accommodated.' }),
+        }).catch((e) => console.warn('Could not sync booking rejection to backend', e));
+      }
     }
 
-    currentState = {
-      ...currentState,
-      bookings: currentState.bookings.map((b) =>
-        b.id === id ? { ...b, status: 'Cancelled', updatedAt: new Date().toISOString() } : b
-      ),
-    };
-
-    notify();
     return true;
   },
 
-  issueResource(bookingId: string, expectedReturnDate: string): boolean {
-    const booking = currentState.bookings.find((b) => b.id === bookingId);
+  issueResource(id: string, expectedReturnDate: string): boolean {
+    const booking = this.getById(id);
     if (!booking || booking.status !== 'Approved') return false;
 
     currentState = {
       ...currentState,
       bookings: currentState.bookings.map((b) =>
-        b.id === bookingId
+        b.id === id
           ? {
               ...b,
               issuedAt: new Date().toISOString(),
-              expectedReturnDate: expectedReturnDate || b.date,
+              expectedReturnDate,
               updatedAt: new Date().toISOString(),
             }
           : b
       ),
     };
 
+    saveToStorage();
     notify();
     return true;
   },
 
   returnResource(
-    bookingId: string,
-    condition: 'Excellent' | 'Good' | 'Damaged' | 'Missing',
-    remarks?: string
+    id: string,
+    returnedCondition: 'Excellent' | 'Good' | 'Damaged' | 'Missing',
+    returnRemarks?: string
   ): boolean {
-    const booking = currentState.bookings.find((b) => b.id === bookingId);
-    if (!booking || !booking.issuedAt) return false;
+    const booking = this.getById(id);
+    if (!booking) return false;
 
     currentState = {
       ...currentState,
       bookings: currentState.bookings.map((b) =>
-        b.id === bookingId
+        b.id === id
           ? {
               ...b,
-              status: 'Completed',
-              actualReturnDate: new Date().toISOString(),
-              returnedCondition: condition,
-              returnRemarks: remarks,
+              status: 'Completed' as BookingStatus,
+              actualReturnDate: new Date().toISOString().split('T')[0],
+              returnedCondition,
+              returnRemarks,
               updatedAt: new Date().toISOString(),
             }
           : b
       ),
     };
 
-    // Return resource back to pool if not missing/damaged
-    if (condition !== 'Missing') {
-      resourceStore.adjustAvailableQuantity(booking.resourceId, booking.quantity);
-    }
-
+    saveToStorage();
     notify();
     return true;
   },
