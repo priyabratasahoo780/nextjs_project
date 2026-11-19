@@ -11,6 +11,7 @@ export interface Booking {
   resourceId: string;
   resourceName: string;
   category: string;
+  resourceImageUrl?: string;
   userId: string;
   userName: string;
   userEmail: string;
@@ -20,6 +21,7 @@ export interface Booking {
   endTime: string;
   quantity: number;
   purpose: string;
+  notes?: string;
   status: BookingStatus;
   adminNotes?: string;
   location: string;
@@ -40,6 +42,7 @@ export interface CreateBookingInput {
   endTime: string;
   quantity: number;
   purpose: string;
+  notes?: string;
   userId?: string;
   userName?: string;
   userEmail?: string;
@@ -54,4 +57,12 @@ export interface TimeSlotAvailability {
   bookedQuantity: number;
   remainingQuantity: number;
   isAvailable: boolean;
+}
+
+export interface AvailabilityResult {
+  isAvailable: boolean;
+  remainingQuantity: number;
+  totalQuantity: number;
+  maxConcurrentBooked: number;
+  reason?: string;
 }

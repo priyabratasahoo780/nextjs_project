@@ -9,6 +9,9 @@ export interface User {
   studentOrEmployeeId?: string;
   phoneNumber?: string;
   avatarUrl?: string;
+  profileImage?: string;
+  universityCode?: string;
+  universityName?: string;
   isActive: boolean;
   createdAt: string;
 }

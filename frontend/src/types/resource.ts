@@ -4,7 +4,8 @@ export type ResourceCategory =
   | 'Projectors'
   | 'Meeting Rooms'
   | 'Laboratory Equipment'
-  | 'Sports Equipment';
+  | 'Sports Equipment'
+  | (string & {});
 
 export type ResourceStatus = 'Available' | 'Partially Available' | 'Unavailable' | 'Maintenance';
 
