@@ -27,8 +27,8 @@ export default function ResourceGrid({
 }: ResourceGridProps) {
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
           <div
             key={i}
             className="bg-white rounded-2xl border border-slate-200 p-5 h-72 animate-pulse space-y-4"
@@ -45,13 +45,15 @@ export default function ResourceGrid({
 
   if (resources.length === 0) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-12 text-center shadow-xs">
-        <div className="inline-flex p-3 rounded-full bg-blue-50 text-blue-600 mb-3">
-          <SearchIcon size={24} />
+      <div className="bg-white rounded-3xl border border-slate-200/90 p-12 text-center shadow-2xs">
+        <div className="w-16 h-16 rounded-3xl bg-linear-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-blue-500/25 mb-3">
+          <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
         </div>
-        <h4 className="font-bold text-slate-800 text-base">No Matching Resources Found</h4>
-        <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-          Try resetting your category filters, search keywords, or selecting another location.
+        <h4 className="font-black text-slate-900 text-lg">No Matching Campus Resources Found</h4>
+        <p className="text-xs text-slate-500 mt-1.5 max-w-sm mx-auto leading-relaxed">
+          No equipment or rooms match your current search query. Try resetting your category pills, clearing location filters, or check back later as resources get returned.
         </p>
       </div>
     );
@@ -217,7 +219,7 @@ export default function ResourceGrid({
 
   // Cheqroom Cards Grid
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
       {resources.map((resource) => (
         <ResourceCard
           key={resource.id}

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Resource, ResourceCategory, ResourceStatus } from '../../types/resource';
 import { RESOURCE_CATEGORIES, CAMPUS_LOCATIONS } from '../../lib/constants';
+import { resourceStore } from '../../store/resource-store';
 
 interface ResourceFormProps {
   initialData?: Partial<Resource>;
@@ -19,6 +20,14 @@ export default function ResourceForm({
   onCancel,
   title = 'Resource Information',
 }: ResourceFormProps) {
+  const existingResources = resourceStore.getAll();
+  const dynamicCategories = Array.from(
+    new Set([...RESOURCE_CATEGORIES, ...existingResources.map((r) => r.category).filter(Boolean)])
+  );
+  const dynamicLocations = Array.from(
+    new Set([...CAMPUS_LOCATIONS, ...existingResources.map((r) => r.location).filter(Boolean)])
+  );
+
   const [formData, setFormData] = useState({
     id: initialData?.id,
     name: initialData?.name || '',
@@ -85,20 +94,28 @@ export default function ResourceForm({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Category *
-          </label>
-          <select
-            value={formData.category}
-            onChange={(e) => setFormData({ ...formData, category: e.target.value as ResourceCategory })}
-            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          >
-            {RESOURCE_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+              Category *
+            </label>
+            <span className="text-[10px] text-blue-600 font-bold">Select preset or type custom</span>
+          </div>
+          <div className="relative">
+            <input
+              type="text"
+              list="resource-categories-list"
+              required
+              value={formData.category}
+              onChange={(e) => setFormData({ ...formData, category: e.target.value as ResourceCategory })}
+              placeholder="e.g. Cameras, Robotics Kits, VR Headsets..."
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+            />
+            <datalist id="resource-categories-list">
+              {dynamicCategories.map((cat) => (
+                <option key={cat} value={cat} />
+              ))}
+            </datalist>
+          </div>
         </div>
 
         <div>
@@ -118,20 +135,28 @@ export default function ResourceForm({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Location *
-          </label>
-          <select
-            value={formData.location}
-            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          >
-            {CAMPUS_LOCATIONS.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+              Location *
+            </label>
+            <span className="text-[10px] text-blue-600 font-bold">Select preset or type custom</span>
+          </div>
+          <div className="relative">
+            <input
+              type="text"
+              list="campus-locations-list"
+              required
+              value={formData.location}
+              onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+              placeholder="e.g. Science Building - Optics Room 204 or Custom Hall"
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+            />
+            <datalist id="campus-locations-list">
+              {dynamicLocations.map((loc) => (
+                <option key={loc} value={loc} />
+              ))}
+            </datalist>
+          </div>
         </div>
 
         <div>
