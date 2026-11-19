@@ -1,26 +1,111 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { authStore } from '@/store/auth-store';
+import { User, UserRole } from '@/types/user';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [selectedRole, setSelectedRole] = useState<'USER' | 'ADMIN'>('USER');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    department: '',
+    studentOrEmployeeId: '',
+    universityName: '',
+    universityCode: '',
+    adminKey: '',
     password: '',
     confirmPassword: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // University verification state for students
+  const [uniVerifiedName, setUniVerifiedName] = useState<string>('');
+  const [verifyingUni, setVerifyingUni] = useState(false);
+
+  // Success modal for Admin generated code
+  const [createdAdminInfo, setCreatedAdminInfo] = useState<{
+    code: string;
+    name: string;
+    token: string;
+    user: any;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Handle URL query parameter `?role=admin`
+  useEffect(() => {
+    const roleParam = searchParams.get('role');
+    if (roleParam?.toLowerCase() === 'admin') {
+      setSelectedRole('ADMIN');
+    }
+  }, [searchParams]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: value,
     }));
     if (error) setError('');
+  };
+
+  const handleUniversityCodeChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const code = e.target.value.toUpperCase();
+    setFormData((prev) => ({ ...prev, universityCode: code }));
+    setUniVerifiedName('');
+    if (error) setError('');
+
+    if (code.length >= 6) {
+      try {
+        setVerifyingUni(true);
+        const res = await fetch(`http://localhost:5000/api/universities/validate/${encodeURIComponent(code)}`);
+        const json = await res.json();
+        if (res.ok && json.data?.name) {
+          setUniVerifiedName(json.data.name);
+        } else {
+          setUniVerifiedName('');
+        }
+      } catch {
+        setUniVerifiedName('');
+      } finally {
+        setVerifyingUni(false);
+      }
+    }
+  };
+
+  const handleFillDemoKey = () => {
+    setFormData((prev) => ({
+      ...prev,
+      adminKey: 'RHB_ADMIN_2026',
+    }));
+  };
+
+  const handleFillDemoUni = () => {
+    setFormData((prev) => ({
+      ...prev,
+      universityCode: 'UNI-SWARNIM-2026',
+    }));
+    setUniVerifiedName('Swarnim Startup & Innovation University');
+  };
+
+  const handleCopyCode = () => {
+    if (createdAdminInfo?.code) {
+      navigator.clipboard.writeText(createdAdminInfo.code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
+  const handleAdminContinue = () => {
+    if (createdAdminInfo) {
+      router.push('/admin/dashboard');
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -28,18 +113,36 @@ export default function RegisterPage() {
     setError('');
 
     if (!formData.name || !formData.email || !formData.password || !formData.confirmPassword) {
-      setError('Please fill in all fields');
+      setError('Please fill in all required fields.');
       return;
     }
 
     if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
+      setError('Password must be at least 6 characters.');
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      setError('Passwords do not match.');
       return;
+    }
+
+    if (selectedRole === 'ADMIN') {
+      if (!formData.universityName.trim()) {
+        setError('University / College Name is required to set up institutional tenancy.');
+        return;
+      }
+      if (!formData.adminKey) {
+        setError('Admin Security Key is required to register an Administrator account.');
+        return;
+      }
+    }
+
+    if (selectedRole === 'USER') {
+      if (!formData.universityCode.trim()) {
+        setError('University Campus Code is required. Please ask your administrator or use the demo code.');
+        return;
+      }
     }
 
     try {
@@ -52,20 +155,54 @@ export default function RegisterPage() {
           name: formData.name,
           email: formData.email,
           password: formData.password,
+          department: formData.department || undefined,
+          studentOrEmployeeId: formData.studentOrEmployeeId || undefined,
+          role: selectedRole,
+          adminKey: selectedRole === 'ADMIN' ? formData.adminKey : undefined,
+          universityName: selectedRole === 'ADMIN' ? formData.universityName.trim() : undefined,
+          universityCode: selectedRole === 'USER' ? formData.universityCode.trim().toUpperCase() : undefined,
         }),
       });
 
-      const data = await res.json();
+      const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.message || 'Registration failed');
+        throw new Error(json.message || 'Registration failed.');
       }
 
-      if (data.token) {
-        localStorage.setItem('token', data.token);
-      }
+      const { token, user } = json.data;
 
-      router.push('/dashboard');
+      // Map backend role to frontend UserRole
+      const mappedRole: UserRole = user.role === 'ADMIN' ? 'Admin' : 'Student';
+      const frontendUser: User = {
+        id: user.id || user._id,
+        name: user.name,
+        email: user.email,
+        role: mappedRole,
+        department: user.department || 'General',
+        studentOrEmployeeId: user.studentOrEmployeeId || '',
+        phoneNumber: user.phone || '',
+        universityCode: user.universityCode,
+        universityName: user.universityName,
+        isActive: user.accountStatus !== 'SUSPENDED',
+        createdAt: user.createdAt || new Date().toISOString(),
+      };
+
+      // Persist in localStorage and store
+      authStore.login(frontendUser, token);
+      localStorage.setItem('token', token);
+
+      if (user.role === 'ADMIN') {
+        // Show celebration / code modal with copy button
+        setCreatedAdminInfo({
+          code: user.universityCode,
+          name: user.universityName,
+          token,
+          user,
+        });
+      } else {
+        router.push('/dashboard');
+      }
     } catch (err: any) {
       setError(err.message || 'Something went wrong, please try again.');
     } finally {
@@ -75,23 +212,110 @@ export default function RegisterPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h2 className="text-xl font-semibold text-slate-900">Create your account</h2>
-        <p className="text-sm text-slate-500 mt-1">
-          Get started with ResourceHub in just a minute.
-        </p>
-      </div>
+      {/* Admin Success Modal for University Code */}
+      {createdAdminInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 text-center animate-in fade-in zoom-in-95">
+            <div className="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold shadow-inner">
+              🏛️
+            </div>
+            <h3 className="text-xl font-bold text-slate-900">University Registered!</h3>
+            <p className="text-sm text-slate-600 mt-1">
+              Your institutional campus partition has been configured successfully for{' '}
+              <span className="font-semibold text-slate-900">{createdAdminInfo.name}</span>.
+            </p>
 
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg">
-          {error}
+            <div className="my-5 p-4 bg-amber-50 rounded-xl border border-amber-200">
+              <span className="text-xs font-semibold text-amber-800 uppercase tracking-wider block mb-1">
+                Your Unique University Code
+              </span>
+              <div className="flex items-center justify-center gap-2">
+                <span className="text-2xl font-black font-mono tracking-wider text-amber-900 select-all">
+                  {createdAdminInfo.code}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded-md shadow-xs transition"
+                >
+                  {copied ? '✓ Copied' : 'Copy'}
+                </button>
+              </div>
+              <p className="text-[11px] text-amber-700 mt-2">
+                📢 Share this code with students & staff. They must enter it during registration to view only your university&apos;s resources!
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAdminContinue}
+              className="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg text-sm shadow-md transition"
+            >
+              Enter Admin Dashboard →
+            </button>
+          </div>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="mb-6 text-center">
+        <h2 className="text-xl font-bold text-slate-900">Create your account</h2>
+        <p className="text-sm text-slate-500 mt-1">
+          Smart Multi-Campus Equipment & Lab Management Portal
+        </p>
+      </div>
+
+      {/* Role Selection Tabs */}
+      <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-6">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole('USER');
+            setError('');
+          }}
+          className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            selectedRole === 'USER'
+              ? 'bg-white text-blue-600 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          Student / User
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole('ADMIN');
+            setError('');
+          }}
+          className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            selectedRole === 'ADMIN'
+              ? 'bg-white text-amber-600 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          Administrator
+        </button>
+      </div>
+
+      {error && (
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg flex items-start gap-2">
+          <svg className="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>{error}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="name">
-            Full name
+            Full name *
           </label>
           <input
             id="name"
@@ -100,14 +324,14 @@ export default function RegisterPage() {
             required
             value={formData.name}
             onChange={handleChange}
-            placeholder="John Doe"
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+            placeholder={selectedRole === 'ADMIN' ? 'Dr. Sarah Connor' : 'Alex Morgan'}
+            className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
           />
         </div>
 
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="email">
-            Email address
+            {selectedRole === 'ADMIN' ? 'Official Staff Email *' : 'University / Student Email *'}
           </label>
           <input
             id="email"
@@ -117,53 +341,193 @@ export default function RegisterPage() {
             required
             value={formData.email}
             onChange={handleChange}
-            placeholder="you@organization.com"
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+            placeholder={selectedRole === 'ADMIN' ? 'staff@resourcehub.edu' : 'student@campus.edu'}
+            className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="password">
-            Password
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            required
-            value={formData.password}
-            onChange={handleChange}
-            placeholder="At least 6 characters"
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
-          />
+        {/* MULTI-TENANCY: Admin specifies University Name */}
+        {selectedRole === 'ADMIN' && (
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="universityName">
+              University / College Name *
+            </label>
+            <input
+              id="universityName"
+              name="universityName"
+              type="text"
+              required
+              value={formData.universityName}
+              onChange={handleChange}
+              placeholder="e.g. Swarnim Startup University or IIT Gandhinagar"
+              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent text-sm transition"
+            />
+            <p className="text-[11px] text-slate-500 mt-1">
+              Your unique University Code will be generated automatically upon registration.
+            </p>
+          </div>
+        )}
+
+        {/* MULTI-TENANCY: Student enters University Code from Admin */}
+        {selectedRole === 'USER' && (
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="universityCode">
+                University Campus Code *
+              </label>
+              <button
+                type="button"
+                onClick={handleFillDemoUni}
+                className="text-[11px] text-blue-600 underline font-medium hover:text-blue-800 cursor-pointer"
+              >
+                Use Demo Code (UNI-SWARNIM-2026)
+              </button>
+            </div>
+            <div className="relative">
+              <input
+                id="universityCode"
+                name="universityCode"
+                type="text"
+                required
+                value={formData.universityCode}
+                onChange={handleUniversityCodeChange}
+                placeholder="e.g. UNI-SWARNIM-2026"
+                className="w-full uppercase font-mono px-3.5 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+              />
+              {verifyingUni && (
+                <span className="absolute right-3 top-2.5 text-xs text-slate-400 animate-pulse">
+                  Checking...
+                </span>
+              )}
+            </div>
+            {uniVerifiedName ? (
+              <div className="mt-1 flex items-center gap-1.5 text-xs text-emerald-700 font-medium bg-emerald-50 px-2.5 py-1.5 rounded-md border border-emerald-200">
+                <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Connected to: <strong>{uniVerifiedName}</strong></span>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Enter the code provided by your university admin to access your campus resources.
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1" htmlFor="department">
+              Department
+            </label>
+            <input
+              id="department"
+              name="department"
+              type="text"
+              value={formData.department}
+              onChange={handleChange}
+              placeholder="Computer Science"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs transition"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1" htmlFor="studentOrEmployeeId">
+              {selectedRole === 'ADMIN' ? 'Employee ID' : 'Student ID'}
+            </label>
+            <input
+              id="studentOrEmployeeId"
+              name="studentOrEmployeeId"
+              type="text"
+              value={formData.studentOrEmployeeId}
+              onChange={handleChange}
+              placeholder={selectedRole === 'ADMIN' ? 'EMP-4001' : 'CS-2024-8831'}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs transition"
+            />
+          </div>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="confirmPassword">
-            Confirm password
-          </label>
-          <input
-            id="confirmPassword"
-            name="confirmPassword"
-            type="password"
-            required
-            value={formData.confirmPassword}
-            onChange={handleChange}
-            placeholder="Re-enter your password"
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
-          />
+        {/* Admin Secret Key Field */}
+        {selectedRole === 'ADMIN' && (
+          <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-lg">
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-amber-900" htmlFor="adminKey">
+                Admin Security Key *
+              </label>
+              <button
+                type="button"
+                onClick={handleFillDemoKey}
+                className="text-[11px] text-amber-700 underline font-medium hover:text-amber-900 cursor-pointer"
+              >
+                Use Demo Key (RHB_ADMIN_2026)
+              </button>
+            </div>
+            <input
+              id="adminKey"
+              name="adminKey"
+              type="password"
+              required
+              value={formData.adminKey}
+              onChange={handleChange}
+              placeholder="Enter institutional authorization key"
+              className="w-full px-3 py-1.5 rounded-lg border border-amber-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent text-xs transition bg-white"
+            />
+            <p className="text-[10px] text-amber-700 mt-1">
+              Required to prevent unauthorized administrator role registration.
+            </p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="password">
+              Password *
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              required
+              value={formData.password}
+              onChange={handleChange}
+              placeholder="Min. 6 chars"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="confirmPassword">
+              Confirm *
+            </label>
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type="password"
+              required
+              value={formData.confirmPassword}
+              onChange={handleChange}
+              placeholder="Repeat password"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+            />
+          </div>
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium rounded-lg text-sm shadow-sm transition duration-150 ease-in-out cursor-pointer mt-2"
+          className={`w-full py-2.5 px-4 text-white font-medium rounded-lg text-sm shadow-sm transition duration-150 ease-in-out cursor-pointer mt-3 disabled:opacity-60 ${
+            selectedRole === 'ADMIN'
+              ? 'bg-amber-600 hover:bg-amber-700'
+              : 'bg-blue-600 hover:bg-blue-700'
+          }`}
         >
-          {loading ? 'Creating account...' : 'Create Account'}
+          {loading
+            ? 'Creating account...'
+            : `Create ${selectedRole === 'ADMIN' ? 'Administrator' : 'Student'} Account`}
         </button>
       </form>
 
-      <div className="mt-6 text-center text-sm text-slate-600">
+      <div className="mt-6 pt-4 border-t border-slate-100 text-center text-sm text-slate-600">
         Already have an account?{' '}
         <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-500">
           Sign in
@@ -172,4 +536,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-

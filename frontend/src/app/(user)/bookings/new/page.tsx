@@ -2,187 +2,91 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import BookingForm from '@/components/bookings/booking-form';
+import BookingConfirmation from '@/components/bookings/booking-confirmation';
+import { Booking } from '@/types/booking';
 
 export default function NewBookingPage() {
-  const router = useRouter();
+  const searchParams = useSearchParams();
+  const preselectedResourceId = searchParams.get('resourceId') || '';
 
-  const [formData, setFormData] = useState({
-    resource: 'res-101',
-    date: '',
-    timeSlot: '09:00 AM - 11:00 AM',
-    department: 'Computer Science & Engineering',
-    purpose: '',
-    agreedToTerms: false,
-  });
-
-  const [submitting, setSubmitting] = useState(false);
-
-  const availableResources = [
-    { id: 'res-101', title: 'High-Performance GPU Workstation (RTX 4090)', category: 'Computing Lab' },
-    { id: 'res-102', title: 'Conference Room Alpha (12 Pax)', category: 'Meeting Rooms' },
-    { id: 'res-103', title: 'Sony Alpha FX3 Cinema Camera Kit', category: 'Media & AV' },
-    { id: 'res-104', title: 'Collaborative Workshop Room B', category: 'Meeting Rooms' },
-    { id: 'res-105', title: '3D Printer Farm - Bambu Lab X1-Carbon', category: 'Hardware' },
-  ];
-
-  const timeSlots = [
-    '09:00 AM - 11:00 AM',
-    '11:00 AM - 01:00 PM',
-    '02:00 PM - 04:00 PM',
-    '04:00 PM - 06:00 PM',
-  ];
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.date) {
-      alert('Please select a reservation date.');
-      return;
-    }
-    if (!formData.agreedToTerms) {
-      alert('Please agree to resource usage policies.');
-      return;
-    }
-
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      router.push('/bookings');
-    }, 700);
-  };
+  const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center gap-2 text-sm text-slate-500">
-        <Link href="/bookings" className="hover:text-blue-600 transition">
-          &larr; Back to My Bookings
+    <div className="space-y-6">
+      {/* 1. Navigation Breadcrumb */}
+      <div className="flex items-center gap-2 text-xs font-semibold text-[#737995]">
+        <Link href="/bookings" className="hover:text-[#6338E8] transition flex items-center gap-1.5">
+          <span>&larr;</span>
+          <span>My Reservations</span>
         </Link>
+        <span>/</span>
+        <span className="text-[#171B35] font-bold">Create Booking</span>
       </div>
 
-      <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm">
-        <h1 className="text-2xl font-bold text-slate-900">Create New Reservation</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Select a resource, choose your timing, and submit your reservation request.
-        </p>
+      {confirmedBooking ? (
+        <BookingConfirmation booking={confirmedBooking} />
+      ) : (
+        <div className="space-y-6">
+          {/* 2. Page Header with Title & Step Progress Wizard (Matching Image 2) */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-1.5">
+                RESOURCE BOOKING
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight">
+                Schedule Equipment / Resource
+              </h1>
+              <p className="text-xs sm:text-sm text-[#737995] font-normal mt-1">
+                Select an asset from the inventory pool, specify date & time windows, and verify real-time availability before booking.
+              </p>
+            </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-          {/* Resource Picker */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-              Select Resource
-            </label>
-            <select
-              value={formData.resource}
-              onChange={(e) => setFormData({ ...formData, resource: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {availableResources.map((res) => (
-                <option key={res.id} value={res.id}>
-                  {res.title} — ({res.category})
-                </option>
-              ))}
-            </select>
-          </div>
+            {/* 3-Step Wizard Indicator */}
+            <div className="flex items-center gap-3 shrink-0 self-start md:self-center">
+              {/* Step 1: Active */}
+              <div className="flex flex-col items-center">
+                <div className="w-8 h-8 rounded-full bg-[#6338E8] text-white flex items-center justify-center font-bold text-xs shadow-sm shadow-[#6338E8]/30">
+                  1
+                </div>
+                <span className="text-[10px] font-bold text-[#171B35] mt-1">Resource & Time</span>
+              </div>
 
-          {/* Date Picker */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-              Reservation Date
-            </label>
-            <input
-              type="date"
-              required
-              value={formData.date}
-              onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+              {/* Connecting line */}
+              <div className="w-8 h-0.5 bg-[#E7E8F1] mb-3" />
 
-          {/* Time Slot Picker */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-              Select Time Slot
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {timeSlots.map((slot) => (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => setFormData({ ...formData, timeSlot: slot })}
-                  className={`px-3.5 py-2.5 rounded-lg border text-xs font-medium text-left transition cursor-pointer ${
-                    formData.timeSlot === slot
-                      ? 'bg-blue-50 border-blue-600 text-blue-700 font-semibold'
-                      : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  ⏱ {slot}
-                </button>
-              ))}
+              {/* Step 2 */}
+              <div className="flex flex-col items-center">
+                <div className="w-8 h-8 rounded-full border border-[#E7E8F1] text-[#737995] flex items-center justify-center font-semibold text-xs bg-white">
+                  2
+                </div>
+                <span className="text-[10px] font-medium text-[#737995] mt-1">Details</span>
+              </div>
+
+              {/* Connecting line */}
+              <div className="w-8 h-0.5 bg-[#E7E8F1] mb-3" />
+
+              {/* Step 3 */}
+              <div className="flex flex-col items-center">
+                <div className="w-8 h-8 rounded-full border border-[#E7E8F1] text-[#737995] flex items-center justify-center font-semibold text-xs bg-white">
+                  3
+                </div>
+                <span className="text-[10px] font-medium text-[#737995] mt-1">Confirm</span>
+              </div>
             </div>
           </div>
 
-          {/* Department */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-              Affiliated Department / Group
-            </label>
-            <input
-              type="text"
-              value={formData.department}
-              onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-              placeholder="e.g. Mechanical Lab, Design Club..."
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          {/* 3. Main Form Container Card (Matching Image 2) */}
+          <div className="bg-white rounded-3xl border border-[#E7E8F1] p-6 sm:p-8 shadow-2xs space-y-6">
+            <BookingForm
+              initialResourceId={preselectedResourceId}
+              onSuccess={(booking) => setConfirmedBooking(booking)}
+              onCancel={() => window.history.back()}
             />
           </div>
-
-          {/* Purpose */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-              Booking Purpose & Details
-            </label>
-            <textarea
-              rows={3}
-              value={formData.purpose}
-              onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
-              placeholder="Explain the project or purpose for this reservation..."
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          {/* Agreement Checkbox */}
-          <div className="pt-2">
-            <label className="flex items-start gap-2 text-xs text-slate-600 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formData.agreedToTerms}
-                onChange={(e) => setFormData({ ...formData, agreedToTerms: e.target.checked })}
-                className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span>
-                I agree to return the resource on time and adhere to institutional safety and usage
-                guidelines.
-              </span>
-            </label>
-          </div>
-
-          <div className="pt-4 flex items-center justify-end gap-3">
-            <Link
-              href="/bookings"
-              className="px-4 py-2.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
-            >
-              Cancel
-            </Link>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium shadow-sm transition disabled:opacity-60 cursor-pointer"
-            >
-              {submitting ? 'Submitting...' : 'Submit Reservation'}
-            </button>
-          </div>
-        </form>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
-
