@@ -1,122 +1,245 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import BookingChart from '@/components/dashboard/booking-chart';
+import { analyticsApiService, ApiDashboardStats } from '@/services/analytics-api-service';
+import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
+import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
+import { Booking } from '@/types/booking';
+import { RESOURCE_CATEGORIES } from '@/lib/constants';
+import Link from 'next/link';
 
 export default function AdminAnalyticsPage() {
-  const topResources = [
-    { name: 'High-Performance GPU Workstations', bookings: 148, totalHours: '592 hrs', utilization: '92%' },
-    { name: 'Conference Room Alpha', bookings: 94, totalHours: '235 hrs', utilization: '84%' },
-    { name: 'Sony Alpha FX3 Camera Kits', bookings: 76, totalHours: '380 hrs', utilization: '78%' },
-    { name: '3D Printer Farm - Bambu Lab X1', bookings: 62, totalHours: '310 hrs', utilization: '65%' },
-    { name: 'Podcast Recording Suite', bookings: 45, totalHours: '90 hrs', utilization: '52%' },
-  ];
+  const [mounted, setMounted] = useState(false);
+  const [dashboardStats, setDashboardStats] = useState<ApiDashboardStats | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>(() => bookingStore.getAll());
+  const [resourceAnalytics, setResourceAnalytics] = useState<{
+    categoryDistribution: { _id: string; count: number; totalQuantity: number }[];
+    mostBooked: { _id: string; resourceName: string; category: string; bookingCount: number }[];
+    bookingByCategory: { _id: string; count: number }[];
+  } | null>(null);
 
-  const departmentUsage = [
-    { department: 'Computer Science & Engineering', share: '38%', count: 160 },
-    { department: 'School of Media & Communication', share: '28%', count: 118 },
-    { department: 'Mechanical & Robotics', share: '20%', count: 84 },
-    { department: 'Architecture & Design', share: '14%', count: 58 },
-  ];
+  useEffect(() => {
+    setMounted(true);
+    fetchBookingsFromApi();
+    fetchResourcesFromApi();
+
+    analyticsApiService.getDashboard().then((res) => setDashboardStats(res)).catch(() => {});
+    analyticsApiService.getResources().then((res) => setResourceAnalytics(res)).catch(() => {});
+
+    const unsubB = bookingStore.subscribe(() => setBookings(bookingStore.getAll()));
+    return () => unsubB();
+  }, []);
+
+  const totalCompleted = dashboardStats?.bookings.completed ?? bookings.filter((b) => b.status === 'Completed').length;
+  const totalApproved = dashboardStats?.bookings.approved ?? bookings.filter((b) => b.status === 'Approved').length;
+  const totalResources = dashboardStats?.resources.total ?? resourceStore.getAll().length;
+  const currentlyBooked = dashboardStats?.resources.currentlyBooked ?? 0;
+  const overdueCount = dashboardStats?.issues.overdue ?? 0;
+
+  const utilizationRate = totalResources > 0 ? Math.min(100, Math.round((currentlyBooked / totalResources) * 100)) : 0;
+  const totalIssues = (totalCompleted + overdueCount) || 1;
+  const onTimeRate = Math.max(0, Math.min(100, Math.round(((totalCompleted) / totalIssues) * 100)));
+
+  // Categories distribution - dynamically computed from real bookings
+  const categoryCounts: Record<string, number> = {};
+  RESOURCE_CATEGORIES.forEach((cat) => {
+    categoryCounts[cat] = 0;
+  });
+
+  bookings.forEach((b) => {
+    if (categoryCounts[b.category] !== undefined) {
+      categoryCounts[b.category] += b.quantity;
+    }
+  });
+
+  const totalBookingsQty = Object.values(categoryCounts).reduce((a, b) => a + b, 0);
+
+  const categoryData = RESOURCE_CATEGORIES.map((cat) => {
+    const qty = categoryCounts[cat];
+    const pct = totalBookingsQty > 0 ? Math.round((qty / totalBookingsQty) * 100) : 0;
+    return {
+      category: cat,
+      bookings: qty,
+      percentage: pct,
+    };
+  });
+
+  if (!mounted) {
+    return (
+      <div className="space-y-8 animate-pulse">
+        <div className="h-14 bg-slate-200/60 rounded-2xl w-1/3" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="h-28 bg-slate-200/60 rounded-3xl" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Resource Utilization Analytics</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Data insights, booking frequency, peak demand hours, and department distribution.
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#6338E8] bg-[#6338E8]/10 px-2.5 py-0.5 rounded-full border border-[#6338E8]/20">
+              Institutional Intelligence
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#171B35] tracking-tight mt-1.5">
+            Campus Fleet Telemetry & Utilization Analytics
+          </h1>
+          <p className="text-xs sm:text-sm text-[#737995] mt-0.5">
+            Historical booking density, category distribution, and peak hour contention reports.
           </p>
         </div>
-        <button
-          onClick={() => alert('Generating full institutional analytics CSV report...')}
-          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium shadow-sm transition self-start sm:self-auto cursor-pointer"
-        >
-          Download Export (CSV)
-        </button>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/admin/resources"
+            className="px-4 py-2 bg-white border border-[#E7E8F1] text-[#171B35] hover:bg-slate-50 text-xs font-bold rounded-xl shadow-2xs transition"
+          >
+            Manage Catalog
+          </Link>
+          <Link
+            href="/admin/bookings"
+            className="px-4 py-2 bg-gradient-to-r from-[#6338E8] to-[#8B5CF6] hover:from-[#5228D3] hover:to-[#7C3AED] text-white text-xs font-bold rounded-xl shadow-md shadow-[#6338E8]/20 transition cursor-pointer"
+          >
+            Audit Queue
+          </Link>
+        </div>
       </div>
 
-      {/* Top Level Metric Cards */}
+      
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Bookings (Nov)</p>
-          <p className="text-3xl font-extrabold text-slate-900 mt-2">420</p>
-          <p className="text-xs text-emerald-600 font-medium mt-1">↑ 14% vs last month</p>
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                Fulfilled Loans
+              </span>
+              <div className="p-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">
+                ✓
+              </div>
+            </div>
+            <p className="text-3xl font-black text-slate-900 tracking-tight mt-1">{totalCompleted}</p>
+          </div>
+          <p className="text-[11px] font-medium text-slate-500 mt-3 pt-3 border-t border-slate-100">
+            Successfully returned reservations
+          </p>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Average Session Duration</p>
-          <p className="text-3xl font-extrabold text-blue-600 mt-2">2.8 hrs</p>
-          <p className="text-xs text-slate-400 mt-1">Typical reservation window</p>
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">
+                Fleet Utilization
+              </span>
+              <div className="p-2 rounded-xl bg-blue-50 text-blue-600 font-bold text-xs">
+                ⚡
+              </div>
+            </div>
+            <p className="text-3xl font-black text-blue-600 tracking-tight mt-1">{utilizationRate}%</p>
+          </div>
+          <p className="text-[11px] font-medium text-slate-500 mt-3 pt-3 border-t border-slate-100">
+            {currentlyBooked} of {totalResources} campus resources active
+          </p>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Peak Demand Window</p>
-          <p className="text-3xl font-extrabold text-amber-600 mt-2">11 AM - 3 PM</p>
-          <p className="text-xs text-slate-400 mt-1">Highest contention period</p>
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">
+                On-Time Return Rate
+              </span>
+              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 font-bold text-xs">
+                🛡️
+              </div>
+            </div>
+            <p className="text-3xl font-black text-emerald-600 tracking-tight mt-1">{onTimeRate}%</p>
+          </div>
+          <p className="text-[11px] font-medium text-slate-500 mt-3 pt-3 border-t border-slate-100">
+            {overdueCount} overdue active items
+          </p>
         </div>
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">No-Show / Cancel Rate</p>
-          <p className="text-3xl font-extrabold text-slate-700 mt-2">2.8%</p>
-          <p className="text-xs text-emerald-600 font-medium mt-1">Within optimal &lt;5% target</p>
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-black text-purple-600 uppercase tracking-widest">
+                Approved Approvals
+              </span>
+              <div className="p-2 rounded-xl bg-purple-50 text-purple-600 font-bold text-xs">
+                📑
+              </div>
+            </div>
+            <p className="text-3xl font-black text-purple-600 tracking-tight mt-1">{totalApproved}</p>
+          </div>
+          <p className="text-[11px] font-medium text-slate-500 mt-3 pt-3 border-t border-slate-100">
+            Confirmed for equipment checkout
+          </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Most Utilized Assets */}
-        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-          <h2 className="text-base font-bold text-slate-900 mb-1">Most Utilized Resources</h2>
-          <p className="text-xs text-slate-500 mb-5">Ranked by total booked hours and frequency</p>
+      {/* Charts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <BookingChart bookings={bookings} title="Weekly Reservation Volume" />
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 uppercase font-semibold">
-                <tr>
-                  <th className="py-2.5 px-3">Resource Asset</th>
-                  <th className="py-2.5 px-3">Total Sessions</th>
-                  <th className="py-2.5 px-3">Usage Hours</th>
-                  <th className="py-2.5 px-3 text-right">Occupancy Rate</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {topResources.map((res, i) => (
-                  <tr key={i} className="hover:bg-slate-50/50">
-                    <td className="py-3 px-3 font-semibold text-slate-900">{res.name}</td>
-                    <td className="py-3 px-3 text-slate-600">{res.bookings} bookings</td>
-                    <td className="py-3 px-3 text-slate-600">{res.totalHours}</td>
-                    <td className="py-3 px-3 text-right font-bold text-blue-600">{res.utilization}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Department Usage Breakdown */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-          <h2 className="text-base font-bold text-slate-900 mb-1">Department Demand</h2>
-          <p className="text-xs text-slate-500 mb-5">Proportion of reservations per faculty</p>
-
-          <div className="space-y-4">
-            {departmentUsage.map((dept, idx) => (
-              <div key={idx} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="font-medium text-slate-800">{dept.department}</span>
-                  <span className="font-semibold text-slate-900">{dept.share}</span>
-                </div>
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-blue-600 h-2 rounded-full"
-                    style={{ width: dept.share }}
-                  />
-                </div>
-                <p className="text-[11px] text-slate-400">{dept.count} total reservations logged</p>
+      
+        <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs flex flex-col justify-between space-y-5">
+          <div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-black text-slate-900 text-base">Bookings by Category</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Distribution across active campus resources</p>
               </div>
-            ))}
+              <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-xl">
+                {totalBookingsQty} Reserved Units
+              </span>
+            </div>
+
+            <div className="space-y-4 pt-3">
+              {totalBookingsQty === 0 ? (
+                <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+                  <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2.5 text-2xl font-black shadow-inner border border-indigo-100/60">
+                    📊
+                  </div>
+                  <p className="text-xs font-black text-slate-800">No Category Reservations Yet</p>
+                  <p className="text-[11px] text-slate-400 mt-1 max-w-xs leading-relaxed">
+                    When students reserve cameras, laptops, or lab kits, category volume and share distribution will graph here automatically.
+                  </p>
+                </div>
+              ) : (
+                categoryData.map((cat) => (
+                  <div key={cat.category} className="space-y-1.5 group">
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span className="text-slate-800 group-hover:text-blue-600 transition font-bold">{cat.category}</span>
+                      <span className="text-slate-500 font-mono">
+                        {cat.bookings} units ({cat.percentage}%)
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-linear-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-300"
+                        style={{ width: `${Math.max(cat.percentage, 2)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+            <span>Aggregated across 6 campus equipment categories</span>
+            <Link href="/admin/resources" className="text-blue-600 font-bold hover:underline">
+              Inspect Inventory &rarr;
+            </Link>
           </div>
         </div>
       </div>
     </div>
   );
 }
-
