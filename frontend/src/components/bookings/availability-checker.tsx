@@ -1,83 +1,106 @@
 'use client';
 
-import React, { useState } from 'react';
-
-export interface TimeSlotItem {
-  id: string;
-  time: string;
-  status: 'available' | 'booked' | 'maintenance';
-}
+import React, { useState, useEffect } from 'react';
+import { bookingStore } from '@/store/booking-store';
+import { TimeSlotAvailability } from '@/types/booking';
 
 interface AvailabilityCheckerProps {
-  slots?: TimeSlotItem[];
+  resourceId?: string;
+  date?: string;
   selectedSlot?: string;
-  onSlotSelect?: (slotId: string) => void;
+  onSlotSelect?: (slot: TimeSlotAvailability) => void;
 }
 
-const defaultSlots: TimeSlotItem[] = [
-  { id: 'slot-1', time: '08:00 AM - 10:00 AM', status: 'available' },
-  { id: 'slot-2', time: '10:00 AM - 12:00 PM', status: 'booked' },
-  { id: 'slot-3', time: '12:00 PM - 02:00 PM', status: 'available' },
-  { id: 'slot-4', time: '02:00 PM - 04:00 PM', status: 'available' },
-  { id: 'slot-5', time: '04:00 PM - 06:00 PM', status: 'maintenance' },
-  { id: 'slot-6', time: '06:00 PM - 08:00 PM', status: 'available' },
-];
-
 export default function AvailabilityChecker({
-  slots = defaultSlots,
+  resourceId,
+  date,
   selectedSlot,
   onSlotSelect,
 }: AvailabilityCheckerProps) {
+  const [slots, setSlots] = useState<TimeSlotAvailability[]>([]);
   const [activeSlot, setActiveSlot] = useState(selectedSlot || '');
 
-  const handleSelect = (slot: TimeSlotItem) => {
-    if (slot.status !== 'available') return;
-    setActiveSlot(slot.id);
-    if (onSlotSelect) onSlotSelect(slot.id);
+  useEffect(() => {
+    if (resourceId && date) {
+      const load = () => {
+        const computed = bookingStore.getTimeSlotsAvailability(resourceId, date);
+        setSlots(computed);
+      };
+      load();
+      const unsub = bookingStore.subscribe(load);
+      return () => unsub();
+    }
+  }, [resourceId, date]);
+
+  const handleSelect = (slot: TimeSlotAvailability) => {
+    if (!slot.isAvailable) return;
+    setActiveSlot(slot.slot);
+    if (onSlotSelect) onSlotSelect(slot);
   };
 
+  if (!resourceId || !date) {
+    return (
+      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 text-center">
+        Select a resource and date to inspect time-slot availability matrix.
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-center justify-between text-xs text-slate-500">
-        <span className="font-semibold text-slate-700">Available Daily Time Slots</span>
+        <span className="font-bold text-slate-700">Time-Slot Availability Matrix</span>
         <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" /> Free
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" /> Available
           </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-slate-300 inline-block" /> Booked
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-amber-400 inline-block" /> In Repair
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="h-2 w-2 rounded-full bg-slate-300 inline-block" /> Full / Contention
           </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {slots.map((slot) => {
-          const isSelected = activeSlot === slot.id;
-          const isAvailable = slot.status === 'available';
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+        {slots.map((s) => {
+          const isSelected = activeSlot === s.slot;
+          const isAvailable = s.isAvailable && s.remainingQuantity > 0;
 
           return (
             <button
-              key={slot.id}
+              key={s.slot}
               type="button"
               disabled={!isAvailable}
-              onClick={() => handleSelect(slot)}
-              className={`p-3 rounded-xl border text-left text-xs font-medium transition cursor-pointer flex items-center justify-between ${
-                isSelected
-                  ? 'bg-blue-50 border-blue-600 text-blue-700 font-semibold ring-1 ring-blue-500'
-                  : isAvailable
-                  ? 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                  : slot.status === 'booked'
-                  ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
-                  : 'bg-amber-50/50 border-amber-200 text-amber-700 cursor-not-allowed opacity-75'
+              onClick={() => handleSelect(s)}
+              className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between h-20 ${
+                !isAvailable
+                  ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
+                  : isSelected
+                  ? 'bg-blue-600 border-blue-600 text-white shadow-xs cursor-pointer'
+                  : 'bg-white border-slate-200 text-slate-800 hover:border-blue-400 hover:bg-blue-50/50 cursor-pointer'
               }`}
             >
-              <span>⏱ {slot.time}</span>
-              <span className="capitalize text-[10px] font-bold">
-                {isSelected ? '✓ Selected' : slot.status}
-              </span>
+              <div className="flex items-center justify-between w-full">
+                <span className={`text-[11px] font-bold ${isSelected ? 'text-white' : 'text-slate-900'}`}>
+                  {s.startTime}
+                </span>
+                <span className={`text-[10px] ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
+                  to {s.endTime}
+                </span>
+              </div>
+
+              <div className="mt-1">
+                <span
+                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                    isSelected
+                      ? 'bg-blue-700 text-white'
+                      : isAvailable
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-slate-200 text-slate-500'
+                  }`}
+                >
+                  {isAvailable ? `${s.remainingQuantity} Open` : 'Full'}
+                </span>
+              </div>
             </button>
           );
         })}
@@ -85,4 +108,3 @@ export default function AvailabilityChecker({
     </div>
   );
 }
-

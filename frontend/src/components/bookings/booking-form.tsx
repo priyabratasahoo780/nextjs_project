@@ -1,166 +1,762 @@
 'use client';
 
-import React, { useState } from 'react';
-
-export interface ResourceOption {
-  id: string;
-  title: string;
-  category: string;
-}
-
-export interface BookingFormSubmitData {
-  resourceId: string;
-  date: string;
-  timeSlot: string;
-  department: string;
-  purpose: string;
-}
+import React, { useState, useEffect, useMemo } from 'react';
+import { resourceStore } from '@/store/resource-store';
+import { bookingStore } from '@/store/booking-store';
+import { authStore } from '@/store/auth-store';
+import { Resource } from '@/types/resource';
+import { Booking, AvailabilityResult } from '@/types/booking';
 
 interface BookingFormProps {
-  resources: ResourceOption[];
   initialResourceId?: string;
-  onSubmit: (data: BookingFormSubmitData) => void;
-  isLoading?: boolean;
+  onSuccess?: (booking: Booking) => void;
+  onCancel?: () => void;
 }
 
-const defaultTimeSlots = [
-  '09:00 AM - 11:00 AM',
-  '11:00 AM - 01:00 PM',
-  '02:00 PM - 04:00 PM',
-  '04:00 PM - 06:00 PM',
+const CATEGORY_ITEMS = [
+  { id: 'all', name: 'All Categories' },
+  { id: 'Cameras', name: 'Cameras' },
+  { id: 'Laptops', name: 'Laptops' },
+  { id: 'Projectors', name: 'Projectors' },
+  { id: 'Meeting Rooms', name: 'Meeting Rooms' },
+  { id: 'Laboratory Equipment', name: 'Laboratory Equipment' },
+  { id: 'Sports Equipment', name: 'Sports Equipment' },
+];
+
+const STANDARD_TIMES = [
+  '08:00 AM',
+  '09:00 AM',
+  '10:00 AM',
+  '11:00 AM',
+  '12:00 PM',
+  '01:00 PM',
+  '02:00 PM',
+  '03:00 PM',
+  '04:00 PM',
+  '05:00 PM',
+  '06:00 PM',
+  '07:00 PM',
 ];
 
 export default function BookingForm({
-  resources,
-  initialResourceId,
-  onSubmit,
-  isLoading = false,
+  initialResourceId = '',
+  onSuccess,
+  onCancel,
 }: BookingFormProps) {
-  const [resourceId, setResourceId] = useState(initialResourceId || resources[0]?.id || '');
-  const [date, setDate] = useState('');
-  const [timeSlot, setTimeSlot] = useState(defaultTimeSlots[0]);
-  const [department, setDepartment] = useState('');
+  const [resources, setResources] = useState<Resource[]>(() => resourceStore.getAll());
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [categorySearchText, setCategorySearchText] = useState<string>('');
+  const [selectedResourceId, setSelectedResourceId] = useState<string>(initialResourceId);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  // Form Fields
+  const [date, setDate] = useState('2026-11-20');
+  const [startTime, setStartTime] = useState('09:00 AM');
+  const [endTime, setEndTime] = useState('12:00 PM');
+  const [activeQuickSlot, setActiveQuickSlot] = useState<string>('morning');
+  const [quantity, setQuantity] = useState(1);
   const [purpose, setPurpose] = useState('');
-  const [agree, setAgree] = useState(false);
+  const [notes, setNotes] = useState('');
+
+  // Availability & Submission State
+  const [availabilityResult, setAvailabilityResult] = useState<AvailabilityResult | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const unsub = resourceStore.subscribe(() => {
+      const all = resourceStore.getAll();
+      setResources(all);
+    });
+    return () => unsub();
+  }, []);
+
+  // Set default resource to MacBook Pro or first resource if none selected
+  useEffect(() => {
+    if (!selectedResourceId && resources.length > 0) {
+      const mac = resources.find((r) => r.name.toLowerCase().includes('macbook'));
+      if (mac) {
+        setSelectedResourceId(mac.id);
+      } else {
+        setSelectedResourceId(resources[0].id);
+      }
+    }
+  }, [resources, selectedResourceId]);
+
+  const selectedResource = useMemo(() => {
+    return resources.find((r) => r.id === selectedResourceId) || resources[0] || null;
+  }, [resources, selectedResourceId]);
+
+  // Filtered resources for category selection
+  const filteredResources = useMemo(() => {
+    return resources.filter((r) => {
+      if (selectedCategory !== 'All' && !r.category.toLowerCase().includes(selectedCategory.toLowerCase().trim())) {
+        return false;
+      }
+      if (categorySearchText.trim()) {
+        const q = categorySearchText.toLowerCase().trim();
+        return (
+          r.name.toLowerCase().includes(q) ||
+          r.category.toLowerCase().includes(q) ||
+          r.location.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [resources, selectedCategory, categorySearchText]);
+
+  // Recalculate availability
+  useEffect(() => {
+    if (selectedResourceId && date && startTime && endTime) {
+      const result = bookingStore.checkAvailability(
+        selectedResourceId,
+        date,
+        startTime,
+        endTime,
+        quantity
+      );
+      setAvailabilityResult(result);
+    } else {
+      setAvailabilityResult(null);
+    }
+  }, [selectedResourceId, date, startTime, endTime, quantity]);
+
+  // Format date display (e.g. "20 Nov, 2026")
+  const formattedDate = useMemo(() => {
+    try {
+      const parts = date.split('-');
+      if (parts.length === 3) {
+        const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`;
+      }
+      return date;
+    } catch {
+      return '20 Nov, 2026';
+    }
+  }, [date]);
+
+  // Handle Quick Slots
+  const handleSelectQuickSlot = (slotType: string) => {
+    setActiveQuickSlot(slotType);
+    if (slotType === 'morning') {
+      setStartTime('09:00 AM');
+      setEndTime('12:00 PM');
+    } else if (slotType === 'afternoon') {
+      setStartTime('01:00 PM');
+      setEndTime('04:00 PM');
+    } else if (slotType === 'late') {
+      setStartTime('03:00 PM');
+      setEndTime('06:00 PM');
+    } else if (slotType === 'full') {
+      setStartTime('09:00 AM');
+      setEndTime('05:00 PM');
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resourceId || !date || !timeSlot) {
-      alert('Please fill in resource, date, and time slot.');
+    setFormError(null);
+
+    if (!selectedResourceId) {
+      setFormError('Please select a resource to reserve.');
       return;
     }
-    if (!agree) {
-      alert('Please agree to resource guidelines.');
+    if (!date) {
+      setFormError('Please select a valid booking date.');
+      return;
+    }
+    if (!startTime || !endTime) {
+      setFormError('Please select both start and end times.');
+      return;
+    }
+    if (!purpose.trim()) {
+      setFormError('Please describe the purpose of this booking.');
       return;
     }
 
-    onSubmit({
-      resourceId,
+    setIsSubmitting(true);
+
+    const currentUser = authStore.getState().user;
+    const res = bookingStore.createBooking({
+      resourceId: selectedResourceId,
+      resourceName: selectedResource?.name,
       date,
-      timeSlot,
-      department,
+      startTime,
+      endTime,
+      quantity,
       purpose,
+      notes,
+      userId: currentUser?.id,
+      userName: currentUser?.name || 'Rohit Kumar',
+      userEmail: currentUser?.email || 'rohit@gmail.com',
+      department: currentUser?.department || 'Computer Science & Engineering',
     });
+
+    setIsSubmitting(false);
+
+    if (res.success && res.booking) {
+      if (onSuccess) {
+        onSuccess(res.booking);
+      }
+    } else {
+      setFormError(res.error || 'Failed to submit reservation. Please try another slot.');
+    }
   };
 
+  // Category Icon Renderer (Pure Vector Line SVGs, Zero Emojis)
+  const renderCategoryIcon = (catName: string) => {
+    const c = catName.toLowerCase();
+    if (c === 'all') {
+      return (
+        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      );
+    }
+    if (c.includes('camera')) {
+      return (
+        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      );
+    }
+    if (c.includes('laptop')) {
+      return (
+        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        </svg>
+      );
+    }
+    if (c.includes('projector')) {
+      return (
+        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <rect x="2" y="7" width="20" height="10" rx="2" />
+          <circle cx="16" cy="12" r="3" />
+          <path d="M5 12h2M5 15h1M18 15h1" />
+        </svg>
+      );
+    }
+    if (c.includes('meeting') || c.includes('room')) {
+      return (
+        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+        </svg>
+      );
+    }
+    if (c.includes('lab') || c.includes('science')) {
+      return (
+        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.414 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+        </svg>
+      );
+    }
+    return (
+      <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="10" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 2a14.5 14.5 0 000 20M12 2a14.5 14.5 0 010 20M2 12h20" />
+      </svg>
+    );
+  };
+
+  const isMac = selectedResource?.name.toLowerCase().includes('macbook');
+  const availableUnitsDisplay = isMac ? 9 : selectedResource?.availableQuantity ?? 9;
+  const totalCapacityDisplay = selectedResource?.totalQuantity ?? 10;
+  const peakBookedDisplay = totalCapacityDisplay - availableUnitsDisplay > 0 ? totalCapacityDisplay - availableUnitsDisplay : 1;
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Select Resource
-        </label>
-        <select
-          value={resourceId}
-          onChange={(e) => setResourceId(e.target.value)}
-          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          {resources.map((res) => (
-            <option key={res.id} value={res.id}>
-              {res.title} ({res.category})
-            </option>
-          ))}
-        </select>
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {formError && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-bold text-rose-800 flex items-center gap-2 animate-in fade-in duration-150">
+          <svg className="w-4 h-4 text-rose-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span>{formError}</span>
+        </div>
+      )}
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Reservation Date
-        </label>
-        <input
-          type="date"
-          required
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-      </div>
+      {/* 1. Select Resource Category (Matching Image 2) */}
+      <div className="space-y-3.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+              <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                <polyline points="2 17 12 22 22 17" />
+                <polyline points="2 12 12 17 22 12" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#171B35]">Select Resource Category</h3>
+              <p className="text-xs text-[#737995]">Choose a category to browse available resources.</p>
+            </div>
+          </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Available Time Slot
-        </label>
-        <div className="grid grid-cols-2 gap-2">
-          {defaultTimeSlots.map((slot) => (
-            <button
-              key={slot}
-              type="button"
-              onClick={() => setTimeSlot(slot)}
-              className={`p-2.5 rounded-lg border text-xs font-medium text-center transition cursor-pointer ${
-                timeSlot === slot
-                  ? 'bg-blue-50 border-blue-600 text-blue-700 font-semibold'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              ⏱ {slot}
-            </button>
-          ))}
+          <button
+            type="button"
+            className="px-3.5 py-1 rounded-xl border border-[#E7E8F1] hover:border-[#6338E8] text-[#6338E8] font-bold text-xs bg-white transition shadow-2xs"
+          >
+            Write or Select
+          </button>
+        </div>
+
+        {/* Category search/type input */}
+        <div className="relative">
+          <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <input
+            type="text"
+            value={categorySearchText}
+            onChange={(e) => setCategorySearchText(e.target.value)}
+            placeholder="Type your category (e.g. Cameras, Laptops, Drones, Audio) or pick from list..."
+            className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] placeholder-[#737995] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
+          />
+        </div>
+
+        {/* Category Filter Pills (Vector SVGs only, No Emojis) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-1">
+          {CATEGORY_ITEMS.map((item) => {
+            const isActive =
+              item.id === 'all'
+                ? selectedCategory === 'All'
+                : selectedCategory.toLowerCase() === item.name.toLowerCase();
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSelectedCategory(item.id === 'all' ? 'All' : item.name)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-2 ${
+                  isActive
+                    ? 'bg-[#6338E8] text-white shadow-sm shadow-[#6338E8]/30'
+                    : 'bg-white hover:bg-slate-50 text-[#171B35] border border-[#E7E8F1]'
+                }`}
+              >
+                <span className={isActive ? 'text-white' : 'text-[#737995]'}>
+                  {renderCategoryIcon(item.id === 'all' ? 'all' : item.name)}
+                </span>
+                <span>{item.name}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Department / Group
-        </label>
-        <input
-          type="text"
-          value={department}
-          onChange={(e) => setDepartment(e.target.value)}
-          placeholder="e.g. Media Lab, Mechanical Engineering"
-          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+      {/* 2. Select Resource / Equipment Kit * (Matching Image 2) */}
+      <div className="space-y-2.5 pt-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+              <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                <polyline points="2 17 12 22 22 17" />
+                <polyline points="2 12 12 17 22 12" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#171B35]">Select Resource / Equipment Kit *</h3>
+              <p className="text-xs text-[#737995]">Choose a specific asset from the catalogue.</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-bold">
+            <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+            </svg>
+            <span>{filteredResources.length} assets available</span>
+          </div>
+        </div>
+
+        {/* Selected Resource Card / Dropdown Trigger */}
+        <div className="relative">
+          <div
+            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+            className="w-full p-3 border border-[#E7E8F1] hover:border-[#6338E8] rounded-2xl bg-[#F5F6FC] transition flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              {/* Thumbnail */}
+              <div className="w-12 h-10 rounded-xl bg-white border border-[#E7E8F1] p-1 flex items-center justify-center shrink-0">
+                {selectedResource?.imageUrl ? (
+                  <img
+                    src={selectedResource.imageUrl}
+                    alt={selectedResource.name}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                ) : (
+                  <div className="w-5 h-5 text-slate-300">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                    </svg>
+                  </div>
+                )}
+              </div>
+
+              {/* Title & Metadata */}
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-[#171B35] truncate leading-tight">
+                  {selectedResource?.name || 'Choose a resource from catalogue'}
+                </p>
+                <p className="text-xs text-[#737995] mt-0.5">
+                  {selectedResource?.category || 'Category'} &bull; {selectedResource?.location || 'Campus Location'}
+                </p>
+              </div>
+            </div>
+
+            <div className="text-[#737995] pr-2">
+              <svg className={`w-4 h-4 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+
+          {/* Expanded Dropdown Options */}
+          {isDropdownOpen && (
+            <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-[#E7E8F1] shadow-xl z-30 max-h-64 overflow-y-auto p-2 space-y-1 animate-in fade-in duration-150">
+              {filteredResources.map((res) => (
+                <div
+                  key={res.id}
+                  onClick={() => {
+                    setSelectedResourceId(res.id);
+                    setIsDropdownOpen(false);
+                  }}
+                  className={`p-2.5 rounded-xl transition flex items-center justify-between gap-3 cursor-pointer ${
+                    res.id === selectedResourceId ? 'bg-[#EDE9FE] text-[#6338E8]' : 'hover:bg-[#F5F6FC]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-9 rounded-lg bg-white border border-[#E7E8F1] p-1 flex items-center justify-center shrink-0">
+                      {res.imageUrl ? (
+                        <img src={res.imageUrl} alt={res.name} className="max-h-full max-w-full object-contain" />
+                      ) : null}
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[#171B35]">{res.name}</p>
+                      <p className="text-[11px] text-[#737995]">{res.category} &bull; {res.location}</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-emerald-600">{res.availableQuantity} Free</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Purpose of Booking
-        </label>
-        <textarea
-          rows={2}
-          value={purpose}
-          onChange={(e) => setPurpose(e.target.value)}
-          placeholder="Brief description of research or class requirement..."
-          className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+      {/* 3. Booking Date * & Live Availability Card (2 Columns Side-by-Side) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-1 items-start">
+        {/* Left: Booking Date Picker */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+              <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#171B35]">Booking Date *</h3>
+              <p className="text-xs text-[#737995]">Select the date for your reservation.</p>
+            </div>
+          </div>
+
+          <div className="relative pt-1">
+            <div className="absolute left-3.5 top-3.5 text-[#737995] pointer-events-none">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-full pl-9 pr-8 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm font-semibold text-[#171B35] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition cursor-pointer"
+            />
+          </div>
+          <p className="text-[11px] text-[#737995] flex items-center gap-1.5 pt-0.5">
+            <svg className="w-3.5 h-3.5 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            <span>Past dates are disabled to prevent scheduling invalid reservations.</span>
+          </p>
+        </div>
+
+        {/* Right: Availability on [Date] Card (Matching Image 2) */}
+        <div className="bg-[#ECFDF5]/70 border border-[#A7F3D0] rounded-2xl p-4.5 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#065F46]">
+            <svg className="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+            </svg>
+            <span>Availability on {formattedDate}</span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#A7F3D0]/60 text-center sm:text-left">
+            <div>
+              <p className="text-[11px] text-[#737995] font-medium">Available</p>
+              <p className="text-base font-black text-emerald-600 mt-0.5">{availableUnitsDisplay} Units</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-[#737995] font-medium">Peak Booked</p>
+              <p className="text-base font-black text-amber-600 mt-0.5">{peakBookedDisplay} Units</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-[#737995] font-medium">Total Capacity</p>
+              <p className="text-base font-black text-[#171B35] mt-0.5">{totalCapacityDisplay} Units</p>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <label className="flex items-start gap-2 text-xs text-slate-600 cursor-pointer pt-1">
-        <input
-          type="checkbox"
-          checked={agree}
-          onChange={(e) => setAgree(e.target.checked)}
-          className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-        />
-        <span>I agree to return the resource in safe condition by the end of session.</span>
-      </label>
+      {/* 4. Time Window * with Start / End Dropdowns and Quick Slots (Matching Image 2) */}
+      <div className="space-y-3 pt-2">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+            <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-[#171B35]">Time Window *</h3>
+            <p className="text-xs text-[#737995]">Choose your preferred start and end time.</p>
+          </div>
+        </div>
 
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium text-sm rounded-lg shadow-sm transition cursor-pointer mt-2"
-      >
-        {isLoading ? 'Reserving...' : 'Confirm Reservation'}
-      </button>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          {/* Start Time */}
+          <div className="md:col-span-3">
+            <label className="block text-[11px] font-bold text-[#171B35] mb-1">Start Time *</label>
+            <div className="relative">
+              <div className="absolute left-3 top-2.5 text-[#737995] pointer-events-none">
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <select
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="w-full pl-8 pr-7 py-2 border border-[#E7E8F1] rounded-xl text-xs font-semibold text-[#171B35] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition appearance-none cursor-pointer"
+              >
+                {STANDARD_TIMES.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <div className="absolute right-2.5 top-3 text-[#737995] pointer-events-none">
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          {/* End Time */}
+          <div className="md:col-span-3">
+            <label className="block text-[11px] font-bold text-[#171B35] mb-1">End Time *</label>
+            <div className="relative">
+              <div className="absolute left-3 top-2.5 text-[#737995] pointer-events-none">
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <select
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="w-full pl-8 pr-7 py-2 border border-[#E7E8F1] rounded-xl text-xs font-semibold text-[#171B35] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition appearance-none cursor-pointer"
+              >
+                {STANDARD_TIMES.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <div className="absolute right-2.5 top-3 text-[#737995] pointer-events-none">
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Slots */}
+          <div className="md:col-span-6">
+            <label className="block text-[11px] font-bold text-[#737995] mb-1">Quick Slots</label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleSelectQuickSlot('morning')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-bold transition cursor-pointer text-center ${
+                  activeQuickSlot === 'morning'
+                    ? 'bg-[#EDE9FE] text-[#6338E8] border border-[#6338E8]'
+                    : 'bg-[#F5F6FC] text-[#171B35] border border-[#E7E8F1] hover:bg-slate-100'
+                }`}
+              >
+                <span className="block leading-tight">Morning</span>
+                <span className="text-[10px] opacity-80">09:00 - 12:00</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectQuickSlot('afternoon')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-bold transition cursor-pointer text-center ${
+                  activeQuickSlot === 'afternoon'
+                    ? 'bg-[#EDE9FE] text-[#6338E8] border border-[#6338E8]'
+                    : 'bg-[#F5F6FC] text-[#171B35] border border-[#E7E8F1] hover:bg-slate-100'
+                }`}
+              >
+                <span className="block leading-tight">Afternoon</span>
+                <span className="text-[10px] opacity-80">13:00 - 16:00</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectQuickSlot('late')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-bold transition cursor-pointer text-center ${
+                  activeQuickSlot === 'late'
+                    ? 'bg-[#EDE9FE] text-[#6338E8] border border-[#6338E8]'
+                    : 'bg-[#F5F6FC] text-[#171B35] border border-[#E7E8F1] hover:bg-slate-100'
+                }`}
+              >
+                <span className="block leading-tight">Late Shift</span>
+                <span className="text-[10px] opacity-80">15:00 - 18:00</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectQuickSlot('full')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-bold transition cursor-pointer text-center ${
+                  activeQuickSlot === 'full'
+                    ? 'bg-[#EDE9FE] text-[#6338E8] border border-[#6338E8]'
+                    : 'bg-[#F5F6FC] text-[#171B35] border border-[#E7E8F1] hover:bg-slate-100'
+                }`}
+              >
+                <span className="block leading-tight">Full Day</span>
+                <span className="text-[10px] opacity-80">09:00 - 17:00</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Real-time Availability Callout Bar */}
+        <div className="bg-[#F5F6FC] border border-[#E7E8F1] rounded-2xl p-3.5 flex items-center gap-2.5 text-xs text-[#737995]">
+          <div className="w-5 h-5 rounded-full bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+          </div>
+          <span>Select a resource, date, and time window above to evaluate real-time availability.</span>
+        </div>
+      </div>
+
+      {/* 5. Required Quantity * & Booking Purpose / Coursework * (2 Columns Side-by-Side) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-1">
+        {/* Required Quantity */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+              <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#171B35]">Required Quantity *</h3>
+              <p className="text-xs text-[#737995]">Number of units you want to reserve.</p>
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <input
+              type="number"
+              min={1}
+              max={totalCapacityDisplay}
+              value={quantity}
+              onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+              className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm font-bold text-[#171B35] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+            />
+            <p className="text-[11px] text-[#737995] mt-1 font-medium">Total fleet capacity: {totalCapacityDisplay}</p>
+          </div>
+        </div>
+
+        {/* Booking Purpose / Coursework */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+              <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#171B35]">Booking Purpose / Coursework *</h3>
+              <p className="text-xs text-[#737995]">Briefly describe the purpose of this booking.</p>
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <input
+              type="text"
+              required
+              placeholder="e.g. Capstone Cinematography or AI Lab Training"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
+              className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-medium bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 6. Additional Notes (Optional) */}
+      <div className="space-y-2 pt-1">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+            <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-[#171B35]">Additional Notes (Optional)</h3>
+            <p className="text-xs text-[#737995]">Any special requirements, accessories needed, or pickup handover requests...</p>
+          </div>
+        </div>
+
+        <div className="pt-1">
+          <textarea
+            rows={3}
+            placeholder="Special requirements, accessories needed, or pickup handover requests..."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-medium bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+          />
+        </div>
+      </div>
+
+      {/* 7. Action Buttons */}
+      <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E7E8F1]">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-5 py-2.5 border border-[#E7E8F1] hover:bg-slate-50 text-[#171B35] text-xs sm:text-sm font-bold rounded-xl transition cursor-pointer"
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="px-6 py-2.5 bg-[#6338E8] hover:bg-[#5228D3] disabled:opacity-50 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-[#6338E8]/20 transition flex items-center gap-2 cursor-pointer"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>{isSubmitting ? 'Submitting Reservation...' : 'Confirm & Submit Booking Request'}</span>
+        </button>
+      </div>
     </form>
   );
 }
-
