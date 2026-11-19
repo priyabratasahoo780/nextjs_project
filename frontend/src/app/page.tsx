@@ -1,25 +1,35 @@
 import React from 'react';
 import Link from 'next/link';
+import {
+  ClockIcon,
+  InventoryIcon,
+  IssueReturnIcon,
+  AnalyticsIcon,
+  MapPinIcon,
+  UsersIcon,
+  SettingsIcon,
+  BookingsIcon,
+} from '@/components/ui/icons';
 
 export default function HomePage() {
   const features = [
     {
-      icon: '⚡',
+      icon: ClockIcon,
       title: 'Real-Time Availability',
       desc: 'Check live open slots for GPU compute nodes, seminar rooms, and hardware kits with zero double-booking collisions.',
     },
     {
-      icon: '🛡️',
+      icon: BookingsIcon,
       title: 'Supervised Approvals',
       desc: 'Configurable automated or supervisor-reviewed authorization flows based on asset tier and student department.',
     },
     {
-      icon: '🔄',
+      icon: IssueReturnIcon,
       title: 'Barcode Issue & Return',
       desc: 'Streamlined front-desk checkout and return logs with instant equipment condition inspection records.',
     },
     {
-      icon: '📈',
+      icon: AnalyticsIcon,
       title: 'Utilization Analytics',
       desc: 'Track peak contention hours, department usage distribution, and optimize campus facility investments.',
     },
@@ -72,7 +82,8 @@ export default function HomePage() {
       {/* Hero Section */}
       <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold mb-6">
-          <span>✨</span> Unified Campus & Lab Reservation System
+          <span className="h-2 w-2 rounded-full bg-blue-600 inline-block animate-pulse" />
+          <span>Unified Campus & Lab Reservation System</span>
         </div>
 
         <h1 className="text-4xl sm:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight">
@@ -108,15 +119,18 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {features.map((f, i) => (
-              <div key={i} className="p-6 rounded-2xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition">
-                <span className="text-2xl p-2.5 rounded-xl bg-white border border-slate-200 inline-block shadow-xs">
-                  {f.icon}
-                </span>
-                <h3 className="text-base font-bold text-slate-900 mt-4">{f.title}</h3>
-                <p className="text-xs text-slate-500 mt-2 leading-relaxed">{f.desc}</p>
-              </div>
-            ))}
+            {features.map((f, i) => {
+              const Icon = f.icon;
+              return (
+                <div key={i} className="p-6 rounded-2xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition">
+                  <div className="p-2.5 rounded-xl bg-white border border-slate-200 inline-block shadow-xs text-blue-600">
+                    <Icon size={24} />
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900 mt-4">{f.title}</h3>
+                  <p className="text-xs text-slate-500 mt-2 leading-relaxed">{f.desc}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -144,7 +158,10 @@ export default function HomePage() {
                   {res.category}
                 </span>
                 <h3 className="font-semibold text-slate-900 text-sm mt-2">{res.title}</h3>
-                <p className="text-xs text-slate-400 mt-1">📍 {res.location}</p>
+                <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-1">
+                  <MapPinIcon size={13} />
+                  <span>{res.location}</span>
+                </div>
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
@@ -168,8 +185,10 @@ export default function HomePage() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-              <span className="text-2xl">🎓</span>
-              <h3 className="text-base font-bold text-slate-900 mt-2">Student & Faculty Portal</h3>
+              <div className="p-2 rounded-xl bg-blue-50 text-blue-600 inline-block">
+                <UsersIcon size={24} />
+              </div>
+              <h3 className="text-base font-bold text-slate-900 mt-3">Student & Faculty Portal</h3>
               <p className="text-xs text-slate-500 mt-1 mb-4">
                 Browse lab equipment, reserve seminar rooms, and track active loan checkouts.
               </p>
@@ -182,8 +201,10 @@ export default function HomePage() {
             </div>
 
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-              <span className="text-2xl">⚙️</span>
-              <h3 className="text-base font-bold text-slate-900 mt-2">Admin & Lab Supervisor Portal</h3>
+              <div className="p-2 rounded-xl bg-slate-100 text-slate-700 inline-block">
+                <SettingsIcon size={24} />
+              </div>
+              <h3 className="text-base font-bold text-slate-900 mt-3">Admin & Lab Supervisor Portal</h3>
               <p className="text-xs text-slate-500 mt-1 mb-4">
                 Approve requests, manage inventory, execute barcode checkout, and review analytics.
               </p>

@@ -1,190 +1,386 @@
-import React from 'react';
+'use client';
+
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
+import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
+import { authStore } from '@/store/auth-store';
+import { Booking } from '@/types/booking';
+import { Resource } from '@/types/resource';
+import { User } from '@/types/user';
+import BookingStatusBadge from '@/components/bookings/booking-status';
+import { CalendarIcon, ClockIcon, MapPinIcon, BookingsIcon } from '@/components/ui/icons';
 
 export default function UserDashboardPage() {
+  const [mounted, setMounted] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [resources, setResources] = useState<Resource[]>(() => resourceStore.getAll());
+  const [bookings, setBookings] = useState<Booking[]>(() => bookingStore.getAll());
+
+  useEffect(() => {
+    setMounted(true);
+    setCurrentUser(authStore.getState().user);
+    fetchResourcesFromApi();
+    fetchBookingsFromApi();
+
+    const unsubAuth = authStore.subscribe((s) => setCurrentUser(s.user));
+    const unsubR = resourceStore.subscribe(() => setResources(resourceStore.getAll()));
+    const unsubB = bookingStore.subscribe(() => setBookings(bookingStore.getAll()));
+
+    return () => {
+      unsubAuth();
+      unsubR();
+      unsubB();
+    };
+  }, []);
+
+  // Filter bookings for current logged-in user
+  const myBookings = bookings.filter((b) => {
+    if (!currentUser) return true;
+    return b.userId === currentUser.id || b.userEmail?.toLowerCase() === currentUser.email?.toLowerCase();
+  });
+
+  const totalBookingsCount = myBookings.length;
+  const pendingCount = myBookings.filter((b) => b.status === 'Pending').length;
+  const approvedCount = myBookings.filter((b) => b.status === 'Approved').length;
+  const completedCount = myBookings.filter((b) => b.status === 'Completed').length;
+
   const stats = [
-    { label: 'Active Bookings', value: '2', change: 'Next booking tomorrow' },
-    { label: 'Pending Requests', value: '1', change: 'Awaiting lab approval' },
-    { label: 'Completed Reservations', value: '14', change: 'Last: 3 days ago' },
-    { label: 'Available Resources', value: '38', change: 'Ready for booking' },
+    {
+      label: 'My Bookings',
+      value: totalBookingsCount,
+      desc: 'All reservations created',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      ),
+      color: 'text-[#6338E8]',
+      bg: 'bg-[#6338E8]/10 text-[#6338E8]',
+    },
+    {
+      label: 'Pending',
+      value: pendingCount,
+      desc: 'Awaiting supervisor approval',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+      color: 'text-[#F59E0B]',
+      bg: 'bg-[#F59E0B]/10 text-[#F59E0B]',
+    },
+    {
+      label: 'Approved',
+      value: approvedCount,
+      desc: 'Ready for circulation pickup',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      ),
+      color: 'text-[#22C55E]',
+      bg: 'bg-[#22C55E]/10 text-[#22C55E]',
+    },
+    {
+      label: 'Completed',
+      value: completedCount,
+      desc: 'Returned & safely checked-in',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+      color: 'text-[#8B5CF6]',
+      bg: 'bg-[#8B5CF6]/10 text-[#8B5CF6]',
+    },
   ];
 
-  const upcomingBookings = [
-    {
-      id: 'BK-1029',
-      title: 'Conference Room B (AV Equipped)',
-      category: 'Meeting Rooms',
-      date: 'Tomorrow, Nov 17',
-      time: '10:00 AM - 12:30 PM',
-      status: 'Confirmed',
-      statusClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    },
-    {
-      id: 'BK-1033',
-      title: 'Sony Alpha FX3 Camera Kit',
-      category: 'Equipment',
-      date: 'Thursday, Nov 19',
-      time: '02:00 PM - 06:00 PM',
-      status: 'Pending',
-      statusClass: 'bg-amber-50 text-amber-700 border-amber-200',
-    },
-  ];
+  const upcomingBookings = myBookings
+    .filter((b) => b.status === 'Approved' || b.status === 'Pending')
+    .slice(0, 4);
 
-  const popularResources = [
-    {
-      id: 'res-1',
-      title: 'High-Performance GPU Workstation',
-      category: 'Computing Lab',
-      location: 'Lab 402, Block C',
-      status: 'Available',
-    },
-    {
-      id: 'res-2',
-      title: 'Podcast & Audio Studio Suite',
-      category: 'Media Studio',
-      location: 'Media Center, Room 12',
-      status: 'Available',
-    },
-    {
-      id: 'res-3',
-      title: 'Robotics Prototyping Kit v2',
-      category: 'Hardware',
-      location: 'Makerspace Locker #08',
-      status: 'Booked',
-    },
-  ];
+  const displayName = currentUser?.name || 'Student Member';
+
+  if (!mounted) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-32 bg-white rounded-2xl w-full border border-[#E7E8F1]" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="h-28 bg-white rounded-2xl border border-[#E7E8F1]" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-8">
-      {/* Welcome Banner */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
-            Welcome back, John 👋
+    <div className="space-y-6 font-sans">
+      {/* Header Welcome Card */}
+      <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[#E7E8F1] shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-80 h-full bg-gradient-to-l from-[#6338E8]/5 via-[#8B5CF6]/5 to-transparent pointer-events-none" />
+
+        <div className="relative z-10">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#6338E8] bg-[#6338E8]/10 px-2.5 py-0.5 rounded-full border border-[#6338E8]/20">
+              Student & Faculty Workspace
+            </span>
+            {currentUser?.universityName && (
+              <span className="text-xs text-[#737995] font-semibold truncate max-w-xs">
+                • {currentUser.universityName}
+              </span>
+            )}
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#171B35] tracking-tight mt-1">
+            Welcome back, <span className="text-[#6338E8]">{displayName}</span>!
           </h1>
-          <p className="mt-1 text-sm sm:text-base text-slate-500">
-            Track your ongoing reservations and discover resources ready for booking.
+          <p className="mt-1 text-xs sm:text-sm text-[#737995] max-w-2xl leading-relaxed">
+            Manage your physical equipment loans, browse campus labs and media gear, and verify schedule availability in real-time.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+
+        <div className="flex items-center gap-3 relative z-10 shrink-0">
           <Link
             href="/resources"
-            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-lg shadow-sm transition"
+            className="px-4 py-2.5 bg-[#F5F6FC] hover:bg-slate-100 text-[#171B35] font-bold text-xs rounded-xl border border-[#E7E8F1] transition shadow-2xs"
           >
-            Browse Resources
+            Browse Catalogue
           </Link>
           <Link
-            href="/bookings"
-            className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-medium text-sm rounded-lg transition"
+            href="/bookings/new"
+            className="px-5 py-2.5 bg-gradient-to-r from-[#6338E8] to-[#8B5CF6] hover:from-[#5228D3] hover:to-[#7C3AED] text-white font-bold text-xs rounded-xl shadow-md shadow-[#6338E8]/20 hover:shadow-lg hover:shadow-[#6338E8]/30 transition cursor-pointer flex items-center gap-1.5"
           >
-            View Bookings
+            <span>+</span>
+            <span>Book a Resource</span>
           </Link>
         </div>
       </div>
 
-      {/* Stats Grid */}
+      {/* Promotional Resource Banner */}
+      <div className="bg-gradient-to-r from-[#171A35] via-[#21264B] to-[#171A35] rounded-2xl p-6 sm:p-7 text-white shadow-md border border-[#2B325F] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+        <div className="space-y-2 relative z-10 max-w-xl">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 text-[#A5B4FC] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/40">
+            Featured Creative & High-Performance Pool
+          </div>
+          <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+            Elevate Your Academic Projects with High-End Gear
+          </h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Sony FX3 Cinema Cameras, MacBook Pro M3 Max Workstations, and VR Headsets are in stock. Reserve 24–48 hours ahead for prioritized clearance.
+          </p>
+          <div className="pt-2">
+            <Link
+              href="/resources"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white text-[#171A35] hover:bg-slate-100 text-xs font-bold rounded-xl transition shadow-xs"
+            >
+              <span>Explore Featured Assets</span>
+              <span>&rarr;</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="relative shrink-0 flex items-center justify-center md:justify-end">
+          <div className="relative w-44 h-28 sm:w-56 sm:h-32 rounded-xl overflow-hidden shadow-xl border border-white/20 group">
+            <img
+              src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80"
+              alt="Featured Camera Equipment"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
+            <span className="absolute bottom-2 left-2 text-[10px] font-bold text-white bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded">
+              Sony FX3 Cinema Kit
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 4 Statistics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat, i) => (
-          <div key={i} className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              {stat.label}
+          <div
+            key={i}
+            className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
+          >
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-black text-[#737995] uppercase tracking-widest">
+                  {stat.label}
+                </span>
+                <div className={`p-1.5 rounded-xl text-xs font-bold ${stat.bg}`}>
+                  {stat.icon}
+                </div>
+              </div>
+              <p className={`text-3xl font-black tracking-tight ${stat.color} mt-1`}>
+                {stat.value}
+              </p>
+            </div>
+            <p className="text-[11px] font-medium text-[#737995] mt-3 pt-3 border-t border-slate-100">
+              {stat.desc}
             </p>
-            <p className="text-2xl font-bold text-slate-900 mt-2">{stat.value}</p>
-            <p className="text-xs text-slate-400 mt-1">{stat.change}</p>
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Upcoming Bookings */}
-        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200/80 shadow-sm p-6">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">Upcoming Reservations</h2>
-              <p className="text-xs text-slate-500">Your scheduled items and venues</p>
+      {/* Upcoming Bookings & Fast Catalogue Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left 2 Cols: Upcoming Bookings */}
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E7E8F1] shadow-2xs p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-extrabold text-[#171B35]">Upcoming Bookings</h2>
+                <p className="text-xs text-[#737995]">Ongoing reservations and scheduled resource pickups</p>
+              </div>
+              <Link
+                href="/bookings"
+                className="text-xs font-bold text-[#6338E8] hover:text-[#5228D3] transition flex items-center gap-1"
+              >
+                <span>View All ({myBookings.length})</span>
+                <span>&rarr;</span>
+              </Link>
             </div>
-            <Link href="/bookings" className="text-xs font-semibold text-blue-600 hover:underline">
-              See all
-            </Link>
+
+            <div className="space-y-3">
+              {upcomingBookings.length === 0 ? (
+                <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+                  <div className="w-14 h-14 rounded-2xl bg-[#6338E8]/10 text-[#6338E8] flex items-center justify-center mb-2.5 border border-[#6338E8]/20">
+                    <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  <p className="text-sm font-extrabold text-[#171B35]">No Active Reservations</p>
+                  <p className="text-xs text-[#737995] mt-1 max-w-xs leading-relaxed">
+                    You currently have no scheduled equipment loans. Browse the catalogue to book equipment kits or campus spaces!
+                  </p>
+                  <Link
+                    href="/bookings/new"
+                    className="mt-4 px-4 py-2 bg-gradient-to-r from-[#6338E8] to-[#8B5CF6] text-white rounded-xl text-xs font-bold shadow-xs transition hover:opacity-95"
+                  >
+                    + Book Your First Item
+                  </Link>
+                </div>
+              ) : (
+                upcomingBookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className="p-3.5 sm:p-4 rounded-xl border border-[#E7E8F1] hover:border-[#6338E8]/30 bg-[#F5F6FC]/50 hover:bg-[#F5F6FC] transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      {b.resourceImageUrl ? (
+                        <img
+                          src={b.resourceImageUrl}
+                          alt={b.resourceName}
+                          className="w-14 h-14 rounded-xl object-cover border border-[#E7E8F1] shrink-0 shadow-2xs"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-xl bg-slate-100 text-slate-400 font-bold text-xs flex items-center justify-center shrink-0">
+                          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                          </svg>
+                        </div>
+                      )}
+
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-mono font-bold text-[#6338E8] bg-[#6338E8]/10 px-2 py-0.5 rounded border border-[#6338E8]/20">
+                            {b.bookingReference}
+                          </span>
+                          <BookingStatusBadge status={b.status} />
+                          <span className="text-[11px] text-[#737995] font-semibold truncate">• {b.category}</span>
+                        </div>
+                        <h3 className="font-extrabold text-[#171B35] text-sm truncate">{b.resourceName}</h3>
+                        <div className="flex items-center gap-3 text-xs text-[#737995] pt-0.5">
+                          <span className="flex items-center gap-1">
+                            <CalendarIcon size={12} className="text-[#737995]" />
+                            {b.date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <ClockIcon size={12} className="text-[#737995]" />
+                            {b.startTime} - {b.endTime}
+                          </span>
+                          <span>•</span>
+                          <span className="font-bold text-[#171B35]">Qty: {b.quantity}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <Link
+                      href={`/bookings`}
+                      className="text-xs font-bold text-[#171B35] hover:text-[#6338E8] px-3.5 py-1.5 bg-white border border-[#E7E8F1] rounded-xl hover:bg-slate-50 transition shadow-2xs self-start sm:self-auto shrink-0"
+                    >
+                      View Details &rarr;
+                    </Link>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
-          <div className="space-y-3">
-            {upcomingBookings.map((booking) => (
-              <div
-                key={booking.id}
-                className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono text-slate-400">{booking.id}</span>
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full border font-medium ${booking.statusClass}`}
-                    >
-                      {booking.status}
-                    </span>
-                  </div>
-                  <h3 className="font-semibold text-slate-900 mt-1">{booking.title}</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {booking.category} • {booking.date} ({booking.time})
-                  </p>
-                </div>
-                <Link
-                  href={`/bookings/${booking.id}`}
-                  className="text-xs font-medium text-slate-600 hover:text-slate-900 px-3 py-1.5 bg-white border border-slate-200 rounded-md self-start sm:self-auto hover:bg-slate-100 transition"
-                >
-                  Details
-                </Link>
-              </div>
-            ))}
+          <div className="pt-3 border-t border-slate-100 mt-4 text-[11px] text-[#737995] flex items-center justify-between">
+            <span>Present reservation reference at the equipment desk during collection.</span>
           </div>
         </div>
 
-        {/* Featured / Quick Resources */}
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-6">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">Featured Resources</h2>
-              <p className="text-xs text-slate-500">Popular items ready for use</p>
+        {/* Right Col: Quick Access Catalogue */}
+        <div className="bg-white rounded-2xl border border-[#E7E8F1] shadow-2xs p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-extrabold text-[#171B35]">Campus Catalogue</h2>
+                <p className="text-xs text-[#737995]">Popular items in high demand</p>
+              </div>
+              <Link href="/resources" className="text-xs font-bold text-[#6338E8] hover:underline">
+                View All &rarr;
+              </Link>
             </div>
-            <Link href="/resources" className="text-xs font-semibold text-blue-600 hover:underline">
-              View catalog
-            </Link>
+
+            <div className="space-y-3">
+              {resources.slice(0, 4).length === 0 ? (
+                <div className="py-10 text-center text-[#737995] text-xs">
+                  No resources currently enrolled.
+                </div>
+              ) : (
+                resources.slice(0, 4).map((res) => (
+                  <div
+                    key={res.id}
+                    className="p-3 rounded-xl border border-[#E7E8F1] hover:border-[#6338E8]/30 transition space-y-1 bg-[#F5F6FC]/40 hover:bg-[#F5F6FC]"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-[#6338E8] bg-[#6338E8]/10 px-2 py-0.5 rounded border border-[#6338E8]/20">
+                        {res.category}
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-emerald-600">
+                        {res.availableQuantity} of {res.totalQuantity} Free
+                      </span>
+                    </div>
+                    <h4 className="font-extrabold text-[#171B35] text-xs line-clamp-1 mt-1">{res.name}</h4>
+                    <div className="flex items-center justify-between pt-1 text-xs">
+                      <div className="flex items-center gap-1 text-[11px] text-[#737995] truncate max-w-[130px]">
+                        <MapPinIcon size={11} className="text-[#737995] shrink-0" />
+                        <span className="truncate">{res.location}</span>
+                      </div>
+                      <Link
+                        href={`/bookings/new?resourceId=${res.id}`}
+                        className="text-xs font-bold text-[#6338E8] hover:underline"
+                      >
+                        Book Now &rarr;
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
-          <div className="space-y-3">
-            {popularResources.map((res) => (
-              <div
-                key={res.id}
-                className="p-3.5 rounded-lg border border-slate-100 hover:border-slate-200 transition"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-blue-600">{res.category}</span>
-                  <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                      res.status === 'Available'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {res.status}
-                  </span>
-                </div>
-                <h4 className="font-medium text-slate-900 text-sm mt-1">{res.title}</h4>
-                <p className="text-xs text-slate-400 mt-0.5">{res.location}</p>
-                <div className="mt-3">
-                  <Link
-                    href={`/resources/${res.id}`}
-                    className="text-xs font-medium text-blue-600 hover:text-blue-700"
-                  >
-                    Check Availability &rarr;
-                  </Link>
-                </div>
-              </div>
-            ))}
+          <div className="pt-3 border-t border-slate-100 mt-4 text-[11px] text-[#737995] flex items-center justify-between">
+            <span>Live inventory status</span>
+            <Link href="/resources" className="text-[#6338E8] font-bold hover:underline">
+              Browse All Assets
+            </Link>
           </div>
         </div>
       </div>
     </div>
   );
 }
-

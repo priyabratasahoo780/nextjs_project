@@ -1,46 +1,15 @@
 'use client';
 
-import React, { useState, use } from 'react';
+import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
+import { resourceStore } from '@/store/resource-store';
+import { bookingStore } from '@/store/booking-store';
+import { Resource } from '@/types/resource';
+import { TimeSlotAvailability } from '@/types/booking';
+import ResourceDetails from '@/components/resources/resource-details';
+import { CalendarIcon, ClockIcon } from '@/components/ui/icons';
 
-interface ResourceDetail {
-  id: string;
-  title: string;
-  category: string;
-  location: string;
-  capacity: string;
-  status: 'Available' | 'Booked' | 'Maintenance';
-  description: string;
-  features: string[];
-  rules: string[];
-}
-
-const mockDetail: Record<string, ResourceDetail> = {
-  'res-101': {
-    id: 'res-101',
-    title: 'High-Performance GPU Workstation (RTX 4090)',
-    category: 'Computing Lab',
-    location: 'Lab 402, Block C, West Campus',
-    capacity: '1 Active User',
-    status: 'Available',
-    description:
-      'Dedicated engineering computer configured for CUDA calculations, PyTorch/TensorFlow machine learning tasks, 3D blender animation rendering, and high-load computational simulations.',
-    features: [
-      'Intel Core i9 14900K + NVIDIA GeForce RTX 4090 (24GB VRAM)',
-      '64GB DDR5 6000MHz High-Speed RAM',
-      'Dual 27-inch 4K Color-Accurate Dell UltraSharp Monitors',
-      'Pre-installed: Docker, Anaconda, VS Code, Blender, CUDA 12.4',
-      'High-speed 10Gbps dedicated local network connection',
-    ],
-    rules: [
-      'Maximum booking duration: 4 continuous hours per day.',
-      'Always save project files to external storage or cloud (workstation resets weekly).',
-      'Do not turn off the machine after finishing; simply sign out of your user account.',
-    ],
-  },
-};
-
-export default function ResourceDetailPage({
+export default function UserResourceDetailPage({
   params,
 }: {
   params: Promise<{ resourceId: string }>;
@@ -48,214 +17,275 @@ export default function ResourceDetailPage({
   const resolvedParams = use(params);
   const resourceId = resolvedParams.resourceId;
 
-  // Fallback if specific ID not found in demo map
-  const resource = mockDetail[resourceId] || {
-    id: resourceId,
-    title: `Resource ${resourceId.toUpperCase()}`,
-    category: 'General Equipment',
-    location: 'Central Campus Facilities',
-    capacity: 'Standard Allocation',
-    status: 'Available' as const,
-    description:
-      'Standard university resource available for student, faculty, and research department reservations.',
-    features: [
-      'Verified equipment condition and calibration',
-      'Technical support available via lab technician',
-      'Reserved time-slot with access pass card',
-    ],
-    rules: [
-      'Must return resource in the exact condition received.',
-      'Report any damage or hardware discrepancies immediately upon checkout.',
-    ],
-  };
+  const [resource, setResource] = useState<Resource | undefined>(() =>
+    resourceStore.getById(resourceId)
+  );
 
-  const [bookingDate, setBookingDate] = useState('');
-  const [selectedSlot, setSelectedSlot] = useState('');
+  const [bookingDate, setBookingDate] = useState(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return tomorrow.toISOString().split('T')[0];
+  });
+
+  const [selectedSlot, setSelectedSlot] = useState<TimeSlotAvailability | null>(null);
+  const [availableSlots, setAvailableSlots] = useState<TimeSlotAvailability[]>([]);
+  const [quantity, setQuantity] = useState(1);
   const [purpose, setPurpose] = useState('');
-  const [bookedSuccess, setBookedSuccess] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmedBooking, setConfirmedBooking] = useState<{ reference: string; id: string } | null>(
+    null
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const timeSlots = [
-    '09:00 AM - 11:00 AM',
-    '11:00 AM - 01:00 PM',
-    '02:00 PM - 04:00 PM',
-    '04:00 PM - 06:00 PM',
-  ];
+  useEffect(() => {
+    const unsubscribe = resourceStore.subscribe(() => {
+      setResource(resourceStore.getById(resourceId));
+    });
+    return () => unsubscribe();
+  }, [resourceId]);
 
-  const handleBooking = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (resourceId && bookingDate) {
+      const slots = bookingStore.getTimeSlotsAvailability(resourceId, bookingDate);
+      setAvailableSlots(slots);
+      setSelectedSlot(null);
+    }
+  }, [resourceId, bookingDate]);
+
+  if (!resource) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto">
+        <h2 className="text-lg font-bold text-slate-900">Resource Not Found</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          The requested resource ID does not exist or may have been retired from the catalog.
+        </p>
+        <Link
+          href="/resources"
+          className="mt-4 inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold"
+        >
+          &larr; Back to Catalog
+        </Link>
+      </div>
+    );
+  }
+
+  const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bookingDate || !selectedSlot) {
-      alert('Please select both a date and a time slot.');
+    setErrorMsg(null);
+
+    if (!selectedSlot) {
+      setErrorMsg('Please select an available time slot.');
       return;
     }
 
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setBookedSuccess(true);
-    }, 600);
+    if (!purpose.trim()) {
+      setErrorMsg('Please enter a brief booking purpose or project details.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const result = bookingStore.createBooking({
+      resourceId: resource.id,
+      date: bookingDate,
+      startTime: selectedSlot.startTime,
+      endTime: selectedSlot.endTime,
+      quantity,
+      purpose,
+    });
+
+    setIsSubmitting(false);
+
+    if (result.success && result.booking) {
+      setConfirmedBooking({
+        reference: result.booking.bookingReference,
+        id: result.booking.id,
+      });
+    } else {
+      setErrorMsg(result.error || 'Failed to submit booking. Slot may have been reserved.');
+    }
   };
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb & Navigation */}
-      <div className="flex items-center gap-2 text-sm text-slate-500">
+      <div className="flex items-center gap-2 text-xs text-slate-500">
         <Link href="/resources" className="hover:text-blue-600 transition">
-          &larr; Back to Resources
+          &larr; Resources
         </Link>
         <span>/</span>
-        <span className="text-slate-900 font-medium">{resource.title}</span>
+        <span className="font-semibold text-slate-800">{resource.name}</span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Resource Information Left Col */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/90 shadow-sm">
-            <div className="flex flex-wrap items-center gap-2.5 mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
-                {resource.category}
-              </span>
-              <span
-                className={`text-xs px-3 py-1 rounded-full font-medium ${
-                  resource.status === 'Available'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}
-              >
-                {resource.status}
-              </span>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        {/* Left Column: Details View */}
+        <div className="lg:col-span-2">
+          <ResourceDetails resource={resource} />
+        </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
-              {resource.title}
-            </h1>
-
-            <div className="mt-4 flex flex-wrap gap-4 text-xs sm:text-sm text-slate-600">
-              <p>📍 Location: <strong className="text-slate-900">{resource.location}</strong></p>
-              <p>👥 Allocation: <strong className="text-slate-900">{resource.capacity}</strong></p>
-            </div>
-
-            <div className="mt-6 pt-6 border-t border-slate-100">
-              <h2 className="text-base font-semibold text-slate-900">Description</h2>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                {resource.description}
+        <div className="lg:col-span-1">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm sticky top-20 space-y-5">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Reserve Resource</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Live availability check against active campus reservations.
               </p>
             </div>
 
-            {/* Specifications & Features */}
-            <div className="mt-6 pt-6 border-t border-slate-100">
-              <h2 className="text-base font-semibold text-slate-900">Features & Specifications</h2>
-              <ul className="mt-3 space-y-2 text-sm text-slate-600">
-                {resource.features.map((feat, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="text-blue-500 font-bold">✓</span>
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Usage Guidelines */}
-            <div className="mt-6 pt-6 border-t border-slate-100">
-              <h2 className="text-base font-semibold text-slate-900">Usage Guidelines & Rules</h2>
-              <ul className="mt-3 space-y-2 text-xs sm:text-sm text-slate-500 list-disc list-inside">
-                {resource.rules.map((rule, idx) => (
-                  <li key={idx}>{rule}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Booking Card Right Col */}
-        <div className="lg:col-span-1">
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm sticky top-24">
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Reserve This Resource</h3>
-            <p className="text-xs text-slate-500 mb-5">
-              Select date and preferred time slot for reservation
-            </p>
-
-            {bookedSuccess ? (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-2">
-                <span className="inline-block p-2 bg-emerald-100 text-emerald-700 rounded-full text-lg">
+            {confirmedBooking ? (
+              <div className="p-5 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-3">
+                <div className="h-10 w-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-lg font-bold">
                   ✓
-                </span>
-                <h4 className="font-semibold text-emerald-900 text-sm">Booking Request Submitted!</h4>
-                <p className="text-xs text-emerald-700">
-                  Your reservation for <strong>{bookingDate}</strong> ({selectedSlot}) is confirmed.
+                </div>
+                <div>
+                  <h4 className="font-bold text-emerald-900 text-sm">Booking Request Submitted!</h4>
+                  <p className="text-xs text-emerald-700 mt-1">
+                    Your unique booking reference is:
+                  </p>
+                  <p className="font-mono text-base font-black text-emerald-800 mt-1">
+                    {confirmedBooking.reference}
+                  </p>
+                </div>
+                <p className="text-[11px] text-emerald-600">
+                  {resource.requiresApproval
+                    ? 'Awaiting supervisor approval. Track updates on your dashboard.'
+                    : 'Auto-approved! Present this reference at the equipment desk.'}
                 </p>
-                <div className="pt-2">
+                <div className="pt-2 flex flex-col gap-2">
                   <Link
-                    href="/dashboard"
-                    className="inline-block text-xs font-semibold text-emerald-800 underline"
+                    href={`/bookings/${confirmedBooking.id}`}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs"
                   >
-                    Go to My Dashboard &rarr;
+                    View Reservation Details
                   </Link>
+                  <button
+                    onClick={() => {
+                      setConfirmedBooking(null);
+                      setPurpose('');
+                      setSelectedSlot(null);
+                    }}
+                    className="text-xs text-emerald-800 hover:underline font-medium cursor-pointer"
+                  >
+                    Book Another Slot
+                  </button>
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleBooking} className="space-y-4">
-                {/* Date Picker */}
+              <form onSubmit={handleBookingSubmit} className="space-y-4">
+                {errorMsg && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-medium text-red-700">
+                    {errorMsg}
+                  </div>
+                )}
+
+                {/* Date Selection */}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Select Date
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Select Date *
                   </label>
                   <input
                     type="date"
                     required
+                    min={new Date().toISOString().split('T')[0]}
                     value={bookingDate}
                     onChange={(e) => setBookingDate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
 
-                {/* Time Slots */}
+                {/* Quantity Selection */}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Available Time Slots
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Required Quantity *
                   </label>
-                  <div className="grid grid-cols-1 gap-2">
-                    {timeSlots.map((slot) => (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => setSelectedSlot(slot)}
-                        className={`px-3 py-2 text-xs font-medium rounded-lg border text-left transition cursor-pointer ${
-                          selectedSlot === slot
-                            ? 'bg-blue-50 border-blue-600 text-blue-700 font-semibold'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                        }`}
-                      >
-                        ⏱ {slot}
-                      </button>
-                    ))}
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="number"
+                      min={1}
+                      max={resource.totalQuantity}
+                      value={quantity}
+                      onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                      className="w-24 px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                    <span className="text-xs text-slate-500">
+                      Total in lab: <strong>{resource.totalQuantity}</strong>
+                    </span>
                   </div>
                 </div>
 
-                {/* Purpose / Project Notes */}
+                {/* Slot Availability */}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Project / Purpose (Optional)
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Select Available Time Slot *
+                  </label>
+                  <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+                    {availableSlots.length === 0 ? (
+                      <p className="text-xs text-slate-400 py-3 text-center">No time slots configured</p>
+                    ) : (
+                      availableSlots.map((s) => {
+                        const isSelected = selectedSlot?.slot === s.slot;
+                        const hasCapacity = s.remainingQuantity >= quantity;
+
+                        return (
+                          <button
+                            key={s.slot}
+                            type="button"
+                            disabled={!hasCapacity}
+                            onClick={() => setSelectedSlot(s)}
+                            className={`w-full p-2.5 rounded-lg border text-left text-xs transition flex items-center justify-between cursor-pointer ${
+                              !hasCapacity
+                                ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
+                                : isSelected
+                                ? 'bg-blue-50 border-blue-600 text-blue-900 font-semibold shadow-xs'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <ClockIcon size={13} className={isSelected ? 'text-blue-600' : 'text-slate-400'} />
+                              <span>{s.slot}</span>
+                            </span>
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                                !hasCapacity
+                                  ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              }`}
+                            >
+                              {!hasCapacity ? 'Fully Booked' : `${s.remainingQuantity} Left`}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* Purpose of Booking */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Booking Purpose *
                   </label>
                   <textarea
                     rows={2}
+                    required
                     value={purpose}
                     onChange={(e) => setPurpose(e.target.value)}
-                    placeholder="e.g. Capstone project rendering..."
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none placeholder:text-slate-400"
+                    placeholder="e.g. Senior capstone project filming / IEEE symposium workshop..."
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium text-sm rounded-lg shadow-sm transition cursor-pointer"
+                  disabled={isSubmitting || !selectedSlot}
+                  className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs rounded-lg shadow-xs transition cursor-pointer"
                 >
-                  {submitting ? 'Confirming...' : 'Confirm Reservation'}
+                  {isSubmitting ? 'Verifying Availability...' : 'Submit Booking Request'}
                 </button>
 
-                <p className="text-[11px] text-center text-slate-400">
-                  Instant confirmation upon availability
+                <p className="text-[10px] text-center text-slate-400">
+                  {resource.requiresApproval
+                    ? 'Requires supervisor approval before final dispatch.'
+                    : 'Instant confirmation once submitted.'}
                 </p>
               </form>
             )}
@@ -265,4 +295,3 @@ export default function ResourceDetailPage({
     </div>
   );
 }
-
