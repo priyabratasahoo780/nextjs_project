@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { authStore } from '@/store/auth-store';
 import { User, UserRole } from '@/types/user';
 import { loginSchema, validateWithZod } from '@/lib/validations';
+import { API_BASE_URL } from '@/lib/constants';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -74,7 +75,7 @@ export default function LoginPage() {
     try {
       setLoading(true);
 
-      const res = await fetch('http://localhost:5000/api/auth/login', {
+      const res = await fetch(`${API_BASE_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

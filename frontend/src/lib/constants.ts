@@ -1,5 +1,6 @@
 export const APP_NAME = 'ResourceHub';
 export const APP_DESCRIPTION = 'Smart Equipment & Resource Booking Platform';
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
 
 export const RESOURCE_CATEGORIES = [
   'Cameras',

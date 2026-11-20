@@ -1,6 +1,6 @@
 {
-  "name": "freelaance_project_mangement",
-  "version": "0.1.0",
+  "name": "resourcehub-frontend",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

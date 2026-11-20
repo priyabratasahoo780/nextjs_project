@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authStore } from '@/store/auth-store';
 import { User, UserRole } from '@/types/user';
 import { registerSchema, validateWithZod } from '@/lib/validations';
+import { API_BASE_URL } from '@/lib/constants';
 
-export default function RegisterPage() {
+function RegisterFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -27,11 +28,9 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // University verification state for students
   const [uniVerifiedName, setUniVerifiedName] = useState<string>('');
   const [verifyingUni, setVerifyingUni] = useState(false);
 
-  // Success modal for Admin generated code
   const [createdAdminInfo, setCreatedAdminInfo] = useState<{
     code: string;
     name: string;
@@ -80,7 +79,7 @@ export default function RegisterPage() {
     if (code.length >= 6) {
       try {
         setVerifyingUni(true);
-        const res = await fetch(`http://localhost:5000/api/universities/validate/${encodeURIComponent(code)}`);
+        const res = await fetch(`${API_BASE_URL}/universities/validate/${encodeURIComponent(code)}`);
         const json = await res.json();
         if (res.ok && json.data?.name) {
           setUniVerifiedName(json.data.name);
@@ -167,7 +166,7 @@ export default function RegisterPage() {
     try {
       setLoading(true);
 
-      const res = await fetch('http://localhost:5000/api/auth/register', {
+      const res = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -638,5 +637,13 @@ export default function RegisterPage() {
         </Link>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-slate-400 text-sm">Loading registration portal...</div>}>
+      <RegisterFormContent />
+    </Suspense>
   );
 }

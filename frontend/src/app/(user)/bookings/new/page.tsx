@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import BookingForm from '@/components/bookings/booking-form';
 import BookingConfirmation from '@/components/bookings/booking-confirmation';
 import { Booking } from '@/types/booking';
 
-export default function NewBookingPage() {
+function NewBookingContent() {
   const searchParams = useSearchParams();
   const preselectedResourceId = searchParams.get('resourceId') || '';
 
@@ -88,5 +88,13 @@ export default function NewBookingPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function NewBookingPage() {
+  return (
+    <Suspense fallback={<div className="p-12 text-center text-slate-400 text-sm">Loading booking wizard...</div>}>
+      <NewBookingContent />
+    </Suspense>
   );
 }

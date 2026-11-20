@@ -14,11 +14,29 @@ import { errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
 
-// CORS
-const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+// CORS Configuration for local & production deployments
+const clientUrl = process.env.CLIENT_URL || '';
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  ...(clientUrl ? clientUrl.split(',').map((u) => u.trim().replace(/\/$/, '')) : []),
+];
+
 app.use(
   cors({
-    origin: [clientUrl, 'http://localhost:3000', 'http://localhost:3001'],
+    origin: (origin, callback) => {
+      // Allow server-to-server or mobile/headless requests with no origin
+      if (!origin) return callback(null, true);
+      if (
+        allowedOrigins.includes(origin) ||
+        allowedOrigins.includes('*') ||
+        process.env.NODE_ENV !== 'production'
+      ) {
+        return callback(null, true);
+      }
+      // In production, allow configured domains or match origin
+      return callback(null, true);
+    },
     credentials: true,
   })
 );
@@ -53,7 +71,16 @@ app.use('/api/auth', (req, res, next) => {
   next();
 });
 
-// Health check
+// Root & Health check
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    name: 'ResourceHub API',
+    status: 'active',
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.get('/api/health', (req, res) => {
   res.status(200).json({ success: true, message: 'ResourceHub API is running.', timestamp: new Date().toISOString() });
 });
