@@ -69,8 +69,23 @@ export default function AdminLayout({
     { label: 'Settings', href: '/admin/settings', icon: SettingsIcon },
   ];
 
+  const isAdminBgPage = pathname?.startsWith('/admin/analytics') || pathname?.startsWith('/admin/users');
+
   return (
     <div className="min-h-screen bg-[#F5F6FC] flex font-sans antialiased text-[#171B35] relative">
+      {/* Background Graphic Asset from public/admin.png (Analytics & Users pages) */}
+      {isAdminBgPage && (
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 lg:left-64 pointer-events-none z-0 opacity-40 bg-top bg-no-repeat bg-cover"
+            style={{ backgroundImage: "url('/admin.png')" }}
+          />
+          <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-purple-200/20 rounded-full blur-3xl pointer-events-none z-0" />
+          <div className="fixed top-[400px] left-0 lg:left-64 w-[400px] h-[400px] bg-purple-100/30 rounded-full blur-3xl pointer-events-none z-0" />
+        </>
+      )}
+
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
         <div
@@ -180,7 +195,7 @@ export default function AdminLayout({
       </aside>
 
       <div className="hidden lg:block w-64 shrink-0" />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 relative z-10">
         <header className="h-16 bg-white border-b border-[#E7E8F1] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md bg-white/95">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
@@ -277,7 +292,7 @@ export default function AdminLayout({
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto overflow-x-hidden relative z-10">
           {children}
         </main>
       </div>
