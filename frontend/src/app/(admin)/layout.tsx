@@ -69,22 +69,16 @@ export default function AdminLayout({
     { label: 'Settings', href: '/admin/settings', icon: SettingsIcon },
   ];
 
-  const isAdminBgPage = pathname?.startsWith('/admin/analytics') || pathname?.startsWith('/admin/users');
-
   return (
     <div className="min-h-screen bg-[#F5F6FC] flex font-sans antialiased text-[#171B35] relative">
-      {/* Background Graphic Asset from public/admin.png (Analytics & Users pages) */}
-      {isAdminBgPage && (
-        <>
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 lg:left-64 pointer-events-none z-0 opacity-40 bg-top bg-no-repeat bg-cover"
-            style={{ backgroundImage: "url('/admin.png')" }}
-          />
-          <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-purple-200/20 rounded-full blur-3xl pointer-events-none z-0" />
-          <div className="fixed top-[400px] left-0 lg:left-64 w-[400px] h-[400px] bg-purple-100/30 rounded-full blur-3xl pointer-events-none z-0" />
-        </>
-      )}
+      {/* Background Graphic Asset from public/admin.png across all Admin Portal pages */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 lg:left-64 pointer-events-none z-0 opacity-40 bg-top bg-no-repeat bg-cover"
+        style={{ backgroundImage: "url('/admin.png')" }}
+      />
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-purple-200/20 rounded-full blur-3xl pointer-events-none z-0" />
+      <div className="fixed top-[400px] left-0 lg:left-64 w-[400px] h-[400px] bg-purple-100/30 rounded-full blur-3xl pointer-events-none z-0" />
 
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
