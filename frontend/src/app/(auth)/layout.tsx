@@ -10,9 +10,11 @@ export default function AuthLayout({
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link href="/" className="inline-flex items-center gap-2 text-2xl font-bold text-slate-900">
-          <span className="h-9 w-9 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg font-black shadow-md shadow-blue-500/20">
-            R
-          </span>
+          <img
+            src="/ICON.png"
+            alt="ResourceHub"
+            className="h-9 w-9 rounded-xl object-contain shadow-md shadow-[#6338E8]/30 shrink-0"
+          />
           ResourceHub
         </Link>
         <p className="mt-2 text-sm text-slate-500">

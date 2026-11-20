@@ -109,9 +109,11 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#6338E8] text-white flex items-center justify-center font-black text-lg shadow-sm shadow-[#6338E8]/30">
-              R
-            </span>
+            <img
+              src="/ICON.png"
+              alt="ResourceHub"
+              className="w-9 h-9 rounded-xl object-contain shadow-sm shadow-[#6338E8]/30 shrink-0"
+            />
             <span className="font-extrabold text-xl tracking-tight text-[#171B35]">
               ResourceHub
             </span>

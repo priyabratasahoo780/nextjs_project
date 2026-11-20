@@ -97,11 +97,12 @@ export default function AdminLayout({
         {/* Brand Header */}
         <div className="h-16 flex items-center justify-between px-5 border-b border-[#252A4E] bg-[#141730] shrink-0 relative z-10">
           <Link href="/admin/dashboard" className="flex items-center gap-3 min-w-0 group">
-            <div className="relative">
-              <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-[#6338E8] to-[#8B5CF6] text-white flex items-center justify-center font-black text-sm shadow-md shadow-[#6338E8]/30 shrink-0 group-hover:scale-105 transition-transform duration-200">
-                R
-              </div>
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#171A35]" />
+            <div className="relative shrink-0">
+              <img
+                src="/ICON.png"
+                alt="ResourceHub"
+                className="h-9 w-9 rounded-xl object-contain shadow-md shadow-[#6338E8]/30 group-hover:scale-105 transition-transform duration-200"
+              />
             </div>
             <div className="min-w-0 flex-1">
               <span className="font-extrabold text-white text-base block leading-tight tracking-tight">
