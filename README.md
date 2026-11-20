@@ -46,7 +46,6 @@ nextjs_project/
 │   │   ├── validators/           # Zod server-side request body validators
 │   │   ├── app.ts                # Express application middleware configuration
 │   │   └── server.ts             # Server entry point & database connection bootstrap
-│   ├── .env.example              # Environment variables template
 │   ├── package.json
 │   └── tsconfig.json
 │
@@ -130,11 +129,7 @@ cd nextjs_project
    ```bash
    npm install
    ```
-3. Create your `.env` configuration file:
-   ```bash
-   cp .env.example .env
-   ```
-4. Configure environment variables in `.env`:
+3. Create and configure environment variables in `.env`:
    ```env
    PORT=5000
    NODE_ENV=development
