@@ -399,7 +399,7 @@ export const bookingStore = {
       resourceId: resource.id,
       resourceName: resource.name,
       category: resource.category,
-      resourceImageUrl: resource.imageUrl,
+      resourceImageUrl: input.resourceImageUrl || resource.imageUrl,
       userId: input.userId || currentUser?.id || 'USR-STUDENT',
       userName: input.userName || currentUser?.name || 'Student Borrower',
       userEmail: input.userEmail || currentUser?.email || 'student@campus.edu',

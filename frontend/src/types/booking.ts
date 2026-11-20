@@ -48,6 +48,7 @@ export interface CreateBookingInput {
   userEmail?: string;
   department?: string;
   resourceName?: string;
+  resourceImageUrl?: string;
 }
 
 export interface TimeSlotAvailability {
