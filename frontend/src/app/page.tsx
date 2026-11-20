@@ -79,34 +79,44 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold mb-6">
-          <span className="h-2 w-2 rounded-full bg-blue-600 inline-block animate-pulse" />
-          <span>Unified Campus & Lab Reservation System</span>
-        </div>
+      {/* Hero Section with image.png Background */}
+      <section className="relative py-20 sm:py-28 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
+        {/* Background Image Layer */}
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none"
+          style={{ backgroundImage: "url('/images/image.png')" }}
+        />
+        {/* Subtle gradient overlay for crisp text readability */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/85 via-white/75 to-slate-50/95 pointer-events-none" />
 
-        <h1 className="text-4xl sm:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight">
-          Reserve University Resources in <span className="text-blue-600">Seconds</span>, Not Days.
-        </h1>
+        <div className="relative max-w-5xl mx-auto z-10">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50/90 backdrop-blur-xs border border-blue-200 text-blue-700 text-xs font-semibold mb-6 shadow-xs">
+            <span className="h-2 w-2 rounded-full bg-blue-600 inline-block animate-pulse" />
+            <span>Unified Campus & Lab Reservation System</span>
+          </div>
 
-        <p className="mt-6 text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
-          Effortlessly book high-performance GPU workstations, recording suites, conference rooms, and prototyping hardware through a centralized self-service portal.
-        </p>
+          <h1 className="text-4xl sm:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            Reserve University Resources in <span className="text-blue-600">Seconds</span>, Not Days.
+          </h1>
 
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-          <Link
-            href="/resources"
-            className="w-full sm:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-500/20 transition"
-          >
-            Explore Resource Catalog &rarr;
-          </Link>
-          <Link
-            href="/login"
-            className="w-full sm:w-auto px-6 py-3 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-sm rounded-xl transition"
-          >
-            Student & Faculty Sign In
-          </Link>
+          <p className="mt-6 text-base sm:text-lg text-slate-700 font-medium max-w-2xl mx-auto leading-relaxed">
+            Effortlessly book high-performance GPU workstations, recording suites, conference rooms, and prototyping hardware through a centralized self-service portal.
+          </p>
+
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link
+              href="/resources"
+              className="w-full sm:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-500/20 transition"
+            >
+              Explore Resource Catalog &rarr;
+            </Link>
+            <Link
+              href="/login"
+              className="w-full sm:w-auto px-6 py-3 bg-white/90 hover:bg-white backdrop-blur-xs border border-slate-300 text-slate-700 font-semibold text-sm rounded-xl transition shadow-xs"
+            >
+              Student & Faculty Sign In
+            </Link>
+          </div>
         </div>
       </section>
 
