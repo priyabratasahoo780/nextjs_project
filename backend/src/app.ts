@@ -19,12 +19,12 @@ const clientUrl = process.env.CLIENT_URL || '';
 const allowedOrigins = [
   'http://localhost:3000',
   'http://localhost:3001',
-  ...(clientUrl ? clientUrl.split(',').map((u) => u.trim().replace(/\/$/, '')) : []),
+  ...(clientUrl ? clientUrl.split(',').map((u: string) => u.trim().replace(/\/$/, '')) : []),
 ];
 
 app.use(
   cors({
-    origin: (origin, callback) => {
+    origin: (origin: any, callback: any) => {
       // Allow server-to-server or mobile/headless requests with no origin
       if (!origin) return callback(null, true);
       if (
@@ -49,7 +49,7 @@ const authRequestCounts = new Map<string, { count: number; resetAt: number }>();
 const AUTH_RATE_LIMIT = 20;
 const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
 
-app.use('/api/auth', (req, res, next) => {
+app.use('/api/auth', (req: any, res: any, next: any) => {
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   const now = Date.now();
   const record = authRequestCounts.get(ip);
@@ -72,7 +72,7 @@ app.use('/api/auth', (req, res, next) => {
 });
 
 // Root & Health check
-app.get('/', (req, res) => {
+app.get('/', (req: any, res: any) => {
   res.status(200).json({
     success: true,
     name: 'ResourceHub API',
@@ -81,7 +81,7 @@ app.get('/', (req, res) => {
   });
 });
 
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (req: any, res: any) => {
   res.status(200).json({ success: true, message: 'ResourceHub API is running.', timestamp: new Date().toISOString() });
 });
 
@@ -96,7 +96,7 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/universities', universityRoutes);
 
-app.use((req, res) => {
+app.use((req: any, res: any) => {
   res.status(404).json({ success: false, message: `Route ${req.method} ${req.path} not found.` });
 });
 
