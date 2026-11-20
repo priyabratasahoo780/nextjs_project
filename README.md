@@ -6,6 +6,14 @@ ResourceHub provides multi-campus institutional tenancy, real-time slot availabi
 
 ---
 
+## Live Deployments
+
+- **Web Application (Frontend):** [https://nextjs-project-beryl-mu.vercel.app/](https://nextjs-project-beryl-mu.vercel.app/) *(Hosted on Vercel)*
+- **REST API (Backend):** [https://booking-system-y2nh.onrender.com](https://booking-system-y2nh.onrender.com) *(Hosted on Render)*
+- **API Health Status:** [https://booking-system-y2nh.onrender.com/api/health](https://booking-system-y2nh.onrender.com/api/health)
+
+---
+
 ## Architecture Overview
 
 ```
