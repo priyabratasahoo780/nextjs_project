@@ -1,11 +1,126 @@
+import { z } from 'zod';
+
 export interface ValidationError {
   field: string;
   message: string;
 }
 
+// ==========================================
+// Zod Schemas for Authentication
+// ==========================================
+
+export const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Email address is required')
+    .email('Please enter a valid email address'),
+  password: z
+    .string()
+    .min(1, 'Password is required')
+    .min(6, 'Password must be at least 6 characters long'),
+  selectedRole: z.enum(['USER', 'ADMIN']).default('USER'),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Full name must be at least 2 characters')
+      .max(100, 'Full name cannot exceed 100 characters'),
+    email: z
+      .string()
+      .trim()
+      .min(1, 'Email address is required')
+      .email('Please enter a valid email address'),
+    password: z
+      .string()
+      .min(6, 'Password must be at least 6 characters long')
+      .max(128, 'Password cannot exceed 128 characters'),
+    confirmPassword: z
+      .string()
+      .min(1, 'Please confirm your password'),
+    selectedRole: z.enum(['USER', 'ADMIN']).default('USER'),
+    department: z.string().trim().optional(),
+    studentOrEmployeeId: z.string().trim().optional(),
+    universityName: z.string().trim().optional(),
+    universityCode: z.string().trim().optional(),
+    adminKey: z.string().trim().optional(),
+  })
+  .superRefine((data, ctx) => {
+    // Confirm password matches
+    if (data.password !== data.confirmPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Passwords do not match',
+        path: ['confirmPassword'],
+      });
+    }
+
+    // Role-specific constraints
+    if (data.selectedRole === 'ADMIN') {
+      if (!data.universityName || data.universityName.length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'University / College Name is required for institutional administration',
+          path: ['universityName'],
+        });
+      }
+      if (!data.adminKey || data.adminKey.length < 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Admin Security Key is required for administrator account creation',
+          path: ['adminKey'],
+        });
+      }
+    }
+
+    if (data.selectedRole === 'USER') {
+      if (!data.universityCode || data.universityCode.length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Valid University Campus Code is required to access university resources',
+          path: ['universityCode'],
+        });
+      }
+    }
+  });
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+/**
+ * Validates arbitrary data against a Zod schema and returns formatted errors
+ */
+export function validateWithZod<T>(
+  schema: z.ZodSchema<T>,
+  data: unknown
+): { isValid: true; data: T; errors: Record<string, string> } | { isValid: false; data?: undefined; errors: Record<string, string> } {
+  const result = schema.safeParse(data);
+  if (result.success) {
+    return { isValid: true, data: result.data, errors: {} };
+  }
+
+  const errors: Record<string, string> = {};
+  for (const issue of result.error.issues) {
+    const field = issue.path[0]?.toString() || '_form';
+    if (!errors[field]) {
+      errors[field] = issue.message;
+    }
+  }
+
+  return { isValid: false, errors };
+}
+
+// ==========================================
+// Existing Utility Functions
+// ==========================================
+
 export function validateEmail(email: string): boolean {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
+  const result = z.string().email().safeParse(email);
+  return result.success;
 }
 
 export function validatePassword(password: string): { isValid: boolean; message?: string } {
@@ -70,4 +185,3 @@ export function validateResourceInput(data: {
     errors,
   };
 }
-

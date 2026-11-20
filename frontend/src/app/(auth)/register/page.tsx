@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authStore } from '@/store/auth-store';
 import { User, UserRole } from '@/types/user';
+import { registerSchema, validateWithZod } from '@/lib/validations';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function RegisterPage() {
     password: '',
     confirmPassword: '',
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,6 +55,13 @@ export default function RegisterPage() {
       [name]: value,
     }));
     if (error) setError('');
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => {
+        const copy = { ...prev };
+        delete copy[name];
+        return copy;
+      });
+    }
   };
 
   const handleUniversityCodeChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -60,6 +69,13 @@ export default function RegisterPage() {
     setFormData((prev) => ({ ...prev, universityCode: code }));
     setUniVerifiedName('');
     if (error) setError('');
+    if (fieldErrors.universityCode) {
+      setFieldErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.universityCode;
+        return copy;
+      });
+    }
 
     if (code.length >= 6) {
       try {
@@ -84,6 +100,13 @@ export default function RegisterPage() {
       ...prev,
       adminKey: 'RHB_ADMIN_2026',
     }));
+    if (fieldErrors.adminKey) {
+      setFieldErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.adminKey;
+        return copy;
+      });
+    }
   };
 
   const handleFillDemoUni = () => {
@@ -92,6 +115,13 @@ export default function RegisterPage() {
       universityCode: 'UNI-SWARNIM-2026',
     }));
     setUniVerifiedName('Swarnim Startup & Innovation University');
+    if (fieldErrors.universityCode) {
+      setFieldErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.universityCode;
+        return copy;
+      });
+    }
   };
 
   const handleCopyCode = () => {
@@ -112,38 +142,27 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
-    if (!formData.name || !formData.email || !formData.password || !formData.confirmPassword) {
-      setError('Please fill in all required fields.');
+    // Zod client-side validation
+    const validation = validateWithZod(registerSchema, {
+      name: formData.name,
+      email: formData.email,
+      password: formData.password,
+      confirmPassword: formData.confirmPassword,
+      selectedRole,
+      department: formData.department,
+      studentOrEmployeeId: formData.studentOrEmployeeId,
+      universityName: formData.universityName,
+      universityCode: formData.universityCode,
+      adminKey: formData.adminKey,
+    });
+
+    if (!validation.isValid) {
+      setFieldErrors(validation.errors);
+      setError(Object.values(validation.errors)[0] || 'Please correct the validation errors.');
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
-
-    if (selectedRole === 'ADMIN') {
-      if (!formData.universityName.trim()) {
-        setError('University / College Name is required to set up institutional tenancy.');
-        return;
-      }
-      if (!formData.adminKey) {
-        setError('Admin Security Key is required to register an Administrator account.');
-        return;
-      }
-    }
-
-    if (selectedRole === 'USER') {
-      if (!formData.universityCode.trim()) {
-        setError('University Campus Code is required. Please ask your administrator or use the demo code.');
-        return;
-      }
-    }
+    setFieldErrors({});
 
     try {
       setLoading(true);
@@ -152,13 +171,13 @@ export default function RegisterPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
+          name: formData.name.trim(),
+          email: formData.email.trim(),
           password: formData.password,
-          department: formData.department || undefined,
-          studentOrEmployeeId: formData.studentOrEmployeeId || undefined,
+          department: formData.department.trim() || undefined,
+          studentOrEmployeeId: formData.studentOrEmployeeId.trim() || undefined,
           role: selectedRole,
-          adminKey: selectedRole === 'ADMIN' ? formData.adminKey : undefined,
+          adminKey: selectedRole === 'ADMIN' ? formData.adminKey.trim() : undefined,
           universityName: selectedRole === 'ADMIN' ? formData.universityName.trim() : undefined,
           universityCode: selectedRole === 'USER' ? formData.universityCode.trim().toUpperCase() : undefined,
         }),
@@ -216,8 +235,10 @@ export default function RegisterPage() {
       {createdAdminInfo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 text-center animate-in fade-in zoom-in-95">
-            <div className="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold shadow-inner">
-              🏛️
+            <div className="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+              <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
             </div>
             <h3 className="text-xl font-bold text-slate-900">University Registered!</h3>
             <p className="text-sm text-slate-600 mt-1">
@@ -236,22 +257,25 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded-md shadow-xs transition"
+                  className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded-md shadow-xs transition cursor-pointer"
                 >
-                  {copied ? '✓ Copied' : 'Copy'}
+                  {copied ? 'Copied' : 'Copy'}
                 </button>
               </div>
-              <p className="text-[11px] text-amber-700 mt-2">
-                📢 Share this code with students & staff. They must enter it during registration to view only your university&apos;s resources!
+              <p className="text-[11px] text-amber-700 mt-2 flex items-center justify-center gap-1">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Share this code with students & staff. They must enter it during registration to view only your university&apos;s resources.</span>
               </p>
             </div>
 
             <button
               type="button"
               onClick={handleAdminContinue}
-              className="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg text-sm shadow-md transition"
+              className="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg text-sm shadow-md transition cursor-pointer"
             >
-              Enter Admin Dashboard →
+              Enter Admin Dashboard &rarr;
             </button>
           </div>
         </div>
@@ -271,6 +295,7 @@ export default function RegisterPage() {
           onClick={() => {
             setSelectedRole('USER');
             setError('');
+            setFieldErrors({});
           }}
           className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
             selectedRole === 'USER'
@@ -289,6 +314,7 @@ export default function RegisterPage() {
           onClick={() => {
             setSelectedRole('ADMIN');
             setError('');
+            setFieldErrors({});
           }}
           className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
             selectedRole === 'ADMIN'
@@ -312,7 +338,7 @@ export default function RegisterPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="name">
             Full name *
@@ -321,12 +347,23 @@ export default function RegisterPage() {
             id="name"
             name="name"
             type="text"
-            required
             value={formData.name}
             onChange={handleChange}
             placeholder={selectedRole === 'ADMIN' ? 'Dr. Sarah Connor' : 'Alex Morgan'}
-            className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+            className={`w-full px-3.5 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
+              fieldErrors.name
+                ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+            }`}
           />
+          {fieldErrors.name && (
+            <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>{fieldErrors.name}</span>
+            </p>
+          )}
         </div>
 
         <div>
@@ -338,12 +375,23 @@ export default function RegisterPage() {
             name="email"
             type="email"
             autoComplete="email"
-            required
             value={formData.email}
             onChange={handleChange}
             placeholder={selectedRole === 'ADMIN' ? 'staff@resourcehub.edu' : 'student@campus.edu'}
-            className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+            className={`w-full px-3.5 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
+              fieldErrors.email
+                ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+            }`}
           />
+          {fieldErrors.email && (
+            <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>{fieldErrors.email}</span>
+            </p>
+          )}
         </div>
 
         {/* MULTI-TENANCY: Admin specifies University Name */}
@@ -356,15 +404,27 @@ export default function RegisterPage() {
               id="universityName"
               name="universityName"
               type="text"
-              required
               value={formData.universityName}
               onChange={handleChange}
               placeholder="e.g. Swarnim Startup University or IIT Gandhinagar"
-              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent text-sm transition"
+              className={`w-full px-3.5 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
+                fieldErrors.universityName
+                  ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                  : 'border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-transparent'
+              }`}
             />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Your unique University Code will be generated automatically upon registration.
-            </p>
+            {fieldErrors.universityName ? (
+              <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{fieldErrors.universityName}</span>
+              </p>
+            ) : (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Your unique University Code will be generated automatically upon registration.
+              </p>
+            )}
           </div>
         )}
 
@@ -388,11 +448,14 @@ export default function RegisterPage() {
                 id="universityCode"
                 name="universityCode"
                 type="text"
-                required
                 value={formData.universityCode}
                 onChange={handleUniversityCodeChange}
                 placeholder="e.g. UNI-SWARNIM-2026"
-                className="w-full uppercase font-mono px-3.5 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+                className={`w-full uppercase font-mono px-3.5 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
+                  fieldErrors.universityCode
+                    ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                    : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                }`}
               />
               {verifyingUni && (
                 <span className="absolute right-3 top-2.5 text-xs text-slate-400 animate-pulse">
@@ -400,7 +463,14 @@ export default function RegisterPage() {
                 </span>
               )}
             </div>
-            {uniVerifiedName ? (
+            {fieldErrors.universityCode ? (
+              <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{fieldErrors.universityCode}</span>
+              </p>
+            ) : uniVerifiedName ? (
               <div className="mt-1 flex items-center gap-1.5 text-xs text-emerald-700 font-medium bg-emerald-50 px-2.5 py-1.5 rounded-md border border-emerald-200">
                 <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -466,15 +536,27 @@ export default function RegisterPage() {
               id="adminKey"
               name="adminKey"
               type="password"
-              required
               value={formData.adminKey}
               onChange={handleChange}
               placeholder="Enter institutional authorization key"
-              className="w-full px-3 py-1.5 rounded-lg border border-amber-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent text-xs transition bg-white"
+              className={`w-full px-3 py-1.5 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-xs transition bg-white ${
+                fieldErrors.adminKey
+                  ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                  : 'border-amber-300 focus:ring-2 focus:ring-amber-500 focus:border-transparent'
+              }`}
             />
-            <p className="text-[10px] text-amber-700 mt-1">
-              Required to prevent unauthorized administrator role registration.
-            </p>
+            {fieldErrors.adminKey ? (
+              <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{fieldErrors.adminKey}</span>
+              </p>
+            ) : (
+              <p className="text-[10px] text-amber-700 mt-1">
+                Required to prevent unauthorized administrator role registration.
+              </p>
+            )}
           </div>
         )}
 
@@ -487,12 +569,23 @@ export default function RegisterPage() {
               id="password"
               name="password"
               type="password"
-              required
               value={formData.password}
               onChange={handleChange}
               placeholder="Min. 6 chars"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+              className={`w-full px-3 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
+                fieldErrors.password
+                  ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                  : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+              }`}
             />
+            {fieldErrors.password && (
+              <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{fieldErrors.password}</span>
+              </p>
+            )}
           </div>
 
           <div>
@@ -503,12 +596,23 @@ export default function RegisterPage() {
               id="confirmPassword"
               name="confirmPassword"
               type="password"
-              required
               value={formData.confirmPassword}
               onChange={handleChange}
               placeholder="Repeat password"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+              className={`w-full px-3 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
+                fieldErrors.confirmPassword
+                  ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                  : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+              }`}
             />
+            {fieldErrors.confirmPassword && (
+              <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{fieldErrors.confirmPassword}</span>
+              </p>
+            )}
           </div>
         </div>
 

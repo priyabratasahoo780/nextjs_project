@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authStore } from '@/store/auth-store';
 import { User, UserRole } from '@/types/user';
+import { loginSchema, validateWithZod } from '@/lib/validations';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,15 +14,24 @@ export default function LoginPage() {
     email: '',
     password: '',
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: value,
     }));
     if (error) setError('');
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => {
+        const copy = { ...prev };
+        delete copy[name];
+        return copy;
+      });
+    }
   };
 
   const fillDemoCredentials = (role: 'USER' | 'ADMIN') => {
@@ -39,16 +49,27 @@ export default function LoginPage() {
       });
     }
     setError('');
+    setFieldErrors({});
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!formData.email || !formData.password) {
-      setError('Please fill in all fields.');
+    // Zod client-side validation
+    const validation = validateWithZod(loginSchema, {
+      email: formData.email,
+      password: formData.password,
+      selectedRole,
+    });
+
+    if (!validation.isValid) {
+      setFieldErrors(validation.errors);
+      setError(Object.values(validation.errors)[0] || 'Please correct the validation errors.');
       return;
     }
+
+    setFieldErrors({});
 
     try {
       setLoading(true);
@@ -57,7 +78,7 @@ export default function LoginPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: formData.email,
+          email: formData.email.trim(),
           password: formData.password,
           requiredRole: selectedRole,
         }),
@@ -122,6 +143,7 @@ export default function LoginPage() {
           onClick={() => {
             setSelectedRole('USER');
             setError('');
+            setFieldErrors({});
           }}
           className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
             selectedRole === 'USER'
@@ -140,6 +162,7 @@ export default function LoginPage() {
           onClick={() => {
             setSelectedRole('ADMIN');
             setError('');
+            setFieldErrors({});
           }}
           className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
             selectedRole === 'ADMIN'
@@ -188,7 +211,7 @@ export default function LoginPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="email">
             {selectedRole === 'ADMIN' ? 'Staff / Admin Email' : 'Student / University Email'}
@@ -198,12 +221,23 @@ export default function LoginPage() {
             name="email"
             type="email"
             autoComplete="email"
-            required
             value={formData.email}
             onChange={handleChange}
             placeholder={selectedRole === 'ADMIN' ? 'admin@resourcehub.edu' : 'alex.morgan@campus.edu'}
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+            className={`w-full px-3.5 py-2.5 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
+              fieldErrors.email
+                ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+            }`}
           />
+          {fieldErrors.email && (
+            <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>{fieldErrors.email}</span>
+            </p>
+          )}
         </div>
 
         <div>
@@ -223,12 +257,23 @@ export default function LoginPage() {
             name="password"
             type="password"
             autoComplete="current-password"
-            required
             value={formData.password}
             onChange={handleChange}
             placeholder="••••••••"
-            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition"
+            className={`w-full px-3.5 py-2.5 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
+              fieldErrors.password
+                ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
+                : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+            }`}
           />
+          {fieldErrors.password && (
+            <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>{fieldErrors.password}</span>
+            </p>
+          )}
         </div>
 
         <button
