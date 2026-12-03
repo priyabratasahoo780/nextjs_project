@@ -79,6 +79,7 @@ export const authStore = {
         localStorage.setItem('resourcehub_auth', JSON.stringify({ user, token }));
         localStorage.setItem('token', token);
         localStorage.removeItem('resourcehub_bookings_v3');
+        localStorage.removeItem('resourcehub_issue_return_v1');
       } catch (e) {
         console.error('Failed to save auth to localStorage', e);
       }
@@ -98,6 +99,7 @@ export const authStore = {
         localStorage.removeItem('resourcehub_auth');
         localStorage.removeItem('token');
         localStorage.removeItem('resourcehub_bookings_v3');
+        localStorage.removeItem('resourcehub_issue_return_v1');
       } catch (e) {
         console.error('Failed to remove auth from localStorage', e);
       }

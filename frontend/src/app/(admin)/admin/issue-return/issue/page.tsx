@@ -8,10 +8,13 @@ import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
 import { Booking } from '@/types/booking';
 import IssueTable from '@/components/issue-return/issue-table';
 import IssueModal from '@/components/issue-return/issue-modal';
+import ScanReferenceModal from '@/components/issue-return/scan-reference-modal';
+import { QrCodeIcon } from '@/components/ui/icons';
 
 export default function IssueManagementPage() {
   const [bookings, setBookings] = useState<Booking[]>(() => bookingStore.getAll());
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -30,13 +33,32 @@ export default function IssueManagementPage() {
 
   const eligibleBookings = bookings.filter((b) => b.status === 'Approved' && !b.issuedAt);
   const eligibleCount = eligibleBookings.length;
-  const pendingDispatch = eligibleCount > 0 ? eligibleCount : 1;
-  const readyCount = eligibleCount > 0 ? eligibleCount : 1;
+  const pendingDispatch = eligibleCount;
+  const readyCount = eligibleCount;
 
   const issues = issueReturnStore.getAllIssues();
   const todayStr = new Date().toISOString().split('T')[0];
   const dispatchedToday = issues.filter((i) => i.issueDate === todayStr).length;
-  const totalIssued = Math.max(1, issues.length);
+  const totalIssued = issues.length;
+
+  const handleResolveScanCode = (code: string): string | null => {
+    const found = bookings.find(
+      (b) =>
+        b.bookingReference.toUpperCase() === code.toUpperCase() ||
+        b.id.toUpperCase() === code.toUpperCase()
+    );
+    if (!found) {
+      return `No booking found with reference "${code}".`;
+    }
+    if (found.issuedAt) {
+      return `Booking ${found.bookingReference} was already dispatched on ${found.issuedAt.split('T')[0]}.`;
+    }
+    if (found.status !== 'Approved') {
+      return `Booking ${found.bookingReference} is currently "${found.status}". Only Approved bookings can be issued.`;
+    }
+    setSelectedBooking(found);
+    return null;
+  };
 
   return (
     <div className="space-y-6">
@@ -65,7 +87,16 @@ export default function IssueManagementPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm shadow-[#6338E8]/25 cursor-pointer"
+            >
+              <QrCodeIcon size={15} />
+              <span>Scan QR / Booking Ref</span>
+            </button>
+
             <span className="px-3.5 py-1.5 bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] rounded-xl text-xs font-bold flex items-center gap-1.5">
               <svg className="w-3.5 h-3.5 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                 <polyline points="20 6 9 17 4 12" />
@@ -210,6 +241,18 @@ export default function IssueManagementPage() {
         isOpen={Boolean(selectedBooking)}
         onClose={() => setSelectedBooking(null)}
         onSuccess={handleIssueSuccess}
+      />
+
+      {/* Scan Reference Modal */}
+      <ScanReferenceModal
+        isOpen={scannerOpen}
+        mode="issue"
+        onClose={() => setScannerOpen(false)}
+        onResolveReference={handleResolveScanCode}
+        quickReferences={eligibleBookings.map((b) => ({
+          ref: b.bookingReference,
+          label: `${b.resourceName} — ${b.userName}`,
+        }))}
       />
     </div>
   );

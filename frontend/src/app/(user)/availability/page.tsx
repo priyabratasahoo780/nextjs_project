@@ -6,6 +6,7 @@ import { resourceStore } from '@/store/resource-store';
 import { bookingStore } from '@/store/booking-store';
 import { authStore } from '@/store/auth-store';
 import { Resource, ResourceCategory } from '@/types/resource';
+import { getTodayIsoDate } from '@/lib/utils';
 
 interface MatrixSlot {
   slotId: string;
@@ -108,7 +109,9 @@ function getSingularCategory(category: string): string {
 }
 
 export default function AvailabilityPage() {
-  const [selectedDate, setSelectedDate] = useState('2026-11-20');
+  const todayIso = useMemo(() => getTodayIsoDate(), []);
+  const [selectedDate, setSelectedDate] = useState(() => getTodayIsoDate());
+  const [bookingsTick, setBookingsTick] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedLocation, setSelectedLocation] = useState<string>('All');
@@ -130,7 +133,13 @@ export default function AvailabilityPage() {
     const unsubscribe = resourceStore.subscribe(() => {
       setResources(resourceStore.getAll());
     });
-    return () => unsubscribe();
+    const unsubBookings = bookingStore.subscribe(() => {
+      setBookingsTick((t) => t + 1);
+    });
+    return () => {
+      unsubscribe();
+      unsubBookings();
+    };
   }, []);
 
   const standardCategories = [
@@ -244,7 +253,7 @@ export default function AvailabilityPage() {
     });
 
     return { free, partial, booked };
-  }, [filteredResources, selectedDate, resources]);
+  }, [filteredResources, selectedDate, resources, bookingsTick]);
 
   // Instant booking submission
   const handleSlotBookingSubmit = (e: React.FormEvent) => {
@@ -257,9 +266,9 @@ export default function AvailabilityPage() {
       resourceId: activeSlotModal.resource.id,
       resourceName: activeSlotModal.resource.name,
       userId: currentUser?.id,
-      userName: currentUser?.name || 'Rohit Kumar',
-      userEmail: currentUser?.email || 'rohit@gmail.com',
-      department: currentUser?.department || 'Computer Science & Engineering',
+      userName: currentUser?.name || 'Student Member',
+      userEmail: currentUser?.email || '',
+      department: currentUser?.department || 'General Academic',
       date: selectedDate,
       startTime: activeSlotModal.startTime,
       endTime: activeSlotModal.endTime,
@@ -361,6 +370,7 @@ export default function AvailabilityPage() {
             </div>
             <input
               type="date"
+              min={todayIso}
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
               className="w-full pl-9 pr-8 py-2 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm font-semibold text-[#171B35] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition cursor-pointer"

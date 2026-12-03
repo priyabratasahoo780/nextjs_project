@@ -4,6 +4,9 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authStore } from '@/store/auth-store';
+import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
+import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
+import { issueReturnStore, fetchIssuesFromApi } from '@/store/issue-return-store';
 import { User, UserRole } from '@/types/user';
 import { loginSchema, validateWithZod } from '@/lib/validations';
 import { API_BASE_URL } from '@/lib/constants';
@@ -112,6 +115,12 @@ export default function LoginPage() {
       // Persist in localStorage and store
       authStore.login(frontendUser, token);
       localStorage.setItem('token', token);
+      resourceStore.resetForSession(frontendUser.email);
+      bookingStore.resetForSession();
+      issueReturnStore.resetForSession();
+      fetchResourcesFromApi();
+      fetchBookingsFromApi();
+      fetchIssuesFromApi();
 
       // Role-based redirection
       if (user.role === 'ADMIN') {

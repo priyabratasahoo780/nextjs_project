@@ -7,9 +7,9 @@ import { User } from '@/types/user';
 
 export default function ProfilePage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [name, setName] = useState('Rohit Kumar');
-  const [email, setEmail] = useState('rohit@gmail.com');
-  const [university, setUniversity] = useState('Swaminarayan University');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [university, setUniversity] = useState('');
   const [profileImage, setProfileImage] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -21,18 +21,18 @@ export default function ProfilePage() {
     const user = authStore.getState().user;
     if (user) {
       setCurrentUser(user);
-      setName(user.name || 'Rohit Kumar');
-      setEmail(user.email || 'rohit@gmail.com');
-      setUniversity(user.universityName || 'Swaminarayan University');
+      setName(user.name || '');
+      setEmail(user.email || '');
+      setUniversity(user.universityName || '');
       setProfileImage(user.avatarUrl || user.profileImage || '');
     }
 
     const unsub = authStore.subscribe((state) => {
       if (state.user) {
         setCurrentUser(state.user);
-        setName(state.user.name || 'Rohit Kumar');
-        setEmail(state.user.email || 'rohit@gmail.com');
-        setUniversity(state.user.universityName || 'Swaminarayan University');
+        setName(state.user.name || '');
+        setEmail(state.user.email || '');
+        setUniversity(state.user.universityName || '');
         setProfileImage(state.user.avatarUrl || state.user.profileImage || '');
       }
     });
@@ -270,10 +270,10 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* Campus Affiliation */}
+              {/* Registered University (Locked to Student's Registered ID) */}
               <div>
                 <label className="block text-xs font-bold text-[#171B35] mb-1.5">
-                  Campus Affiliation
+                  Registered University
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
@@ -281,21 +281,13 @@ export default function ProfilePage() {
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                     </svg>
                   </div>
-                  <select
-                    value={university}
-                    onChange={(e) => setUniversity(e.target.value)}
-                    className="w-full pl-9 pr-8 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition appearance-none cursor-pointer"
-                  >
-                    <option value="Swaminarayan University">Swaminarayan University</option>
-                    <option value="Main Campus">Main Campus</option>
-                    <option value="School of Engineering">School of Engineering</option>
-                    <option value="School of Media & Design">School of Media & Design</option>
-                  </select>
-                  <div className="absolute right-3.5 top-3 text-[#737995] pointer-events-none">
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </div>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={university || 'Registered Campus'}
+                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F5F6FC] cursor-not-allowed"
+                  />
                 </div>
               </div>
             </div>

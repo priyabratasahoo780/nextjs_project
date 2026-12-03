@@ -6,11 +6,13 @@ import { issueReturnStore } from '@/store/issue-return-store';
 import { IssueRecord } from '@/types/issue-return';
 import ReturnTable from '@/components/issue-return/return-table';
 import ReturnModal from '@/components/issue-return/return-modal';
-import { RotateCcwIcon, CheckCircleIcon, AlertTriangleIcon } from '@/components/ui/icons';
+import ScanReferenceModal from '@/components/issue-return/scan-reference-modal';
+import { RotateCcwIcon, CheckCircleIcon, AlertTriangleIcon, QrCodeIcon } from '@/components/ui/icons';
 
 export default function ReturnManagementPage() {
   const [issues, setIssues] = useState<IssueRecord[]>(() => issueReturnStore.getAllIssues());
   const [selectedIssue, setSelectedIssue] = useState<IssueRecord | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -23,8 +25,27 @@ export default function ReturnManagementPage() {
     setTimeout(() => setSuccessMessage(null), 5000);
   };
 
-  const activeOutstandingCount = issues.filter((iss) => iss.outstandingQuantity > 0).length;
+  const activeOutstandingIssues = issues.filter((iss) => iss.outstandingQuantity > 0);
+  const activeOutstandingCount = activeOutstandingIssues.length;
   const overdueCount = issues.filter((iss) => iss.status === 'Overdue').length;
+
+  const handleResolveReturnScan = (code: string): string | null => {
+    const upper = code.toUpperCase();
+    const found = issues.find(
+      (iss) =>
+        iss.id.toUpperCase() === upper ||
+        iss.bookingReference.toUpperCase() === upper ||
+        iss.bookingId.toUpperCase() === upper
+    );
+    if (!found) {
+      return `No issued loan found matching reference "${code}".`;
+    }
+    if (found.outstandingQuantity <= 0) {
+      return `Loan ${found.id} (${found.bookingReference}) has already been completely returned.`;
+    }
+    setSelectedIssue(found);
+    return null;
+  };
 
   return (
     <div className="space-y-6">
@@ -48,7 +69,16 @@ export default function ReturnManagementPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm shadow-[#6338E8]/25 cursor-pointer"
+          >
+            <QrCodeIcon size={15} />
+            <span>Scan QR / Ref to Return</span>
+          </button>
+
           <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold">
             {activeOutstandingCount} Active Loan(s) In Custody
           </span>
@@ -105,6 +135,18 @@ export default function ReturnManagementPage() {
         isOpen={Boolean(selectedIssue)}
         onClose={() => setSelectedIssue(null)}
         onSuccess={handleReturnSuccess}
+      />
+
+      {/* Scan Reference Modal */}
+      <ScanReferenceModal
+        isOpen={scannerOpen}
+        mode="return"
+        onClose={() => setScannerOpen(false)}
+        onResolveReference={handleResolveReturnScan}
+        quickReferences={activeOutstandingIssues.map((iss) => ({
+          ref: iss.bookingReference || iss.id,
+          label: `${iss.resourceName} — ${iss.studentName} (${iss.outstandingQuantity} out)`,
+        }))}
       />
     </div>
   );

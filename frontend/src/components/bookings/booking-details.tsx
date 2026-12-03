@@ -6,6 +6,7 @@ import { Booking } from '@/types/booking';
 import BookingStatusBadge from './booking-status';
 import BookingTimeline from './booking-timeline';
 import CancelBookingDialog from './cancel-booking-dialog';
+import QRCodeBadge from '@/components/issue-return/qr-code-badge';
 import { CalendarIcon, ClockIcon, MapPinIcon } from '@/components/ui/icons';
 
 interface BookingDetailsProps {
@@ -42,17 +43,25 @@ export default function BookingDetails({
           </p>
         </div>
 
-        {/* Check-In Barcode / Verification Badge */}
-        <div className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-2xs text-left sm:text-right shrink-0">
-          <span className="text-[10px] text-slate-400 block uppercase tracking-wider font-bold">
-            Campus Verification Code
-          </span>
-          <span className="font-mono text-lg font-black text-blue-600 tracking-wider block mt-0.5">
-            {booking.bookingReference}
-          </span>
-          <span className="text-[10px] text-emerald-600 font-semibold block mt-0.5">
-            Show this at equipment checkout
-          </span>
+        {/* Check-In QR Pass & Verification Badge */}
+        <div className="flex items-center gap-4 shrink-0">
+          <div className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-2xs text-left sm:text-right">
+            <span className="text-[10px] text-slate-400 block uppercase tracking-wider font-bold">
+              Campus Verification Code
+            </span>
+            <span className="font-mono text-lg font-black text-blue-600 tracking-wider block mt-0.5">
+              {booking.bookingReference}
+            </span>
+            <span className="text-[10px] text-emerald-600 font-semibold block mt-0.5">
+              Scan QR at equipment checkout
+            </span>
+          </div>
+          <QRCodeBadge
+            reference={booking.bookingReference}
+            size={84}
+            showText={false}
+            label="Booking QR"
+          />
         </div>
       </div>
 

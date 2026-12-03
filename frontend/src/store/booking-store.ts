@@ -6,11 +6,14 @@ import {
   CreateBookingInput,
   TimeSlotAvailability,
   AvailabilityResult,
+  AlternativeSlotSuggestion,
+  SchedulingConflictInfo,
 } from '../types/booking';
 import { mockBookings } from '../data/mock-bookings';
 import { resourceStore } from './resource-store';
 import { authStore } from './auth-store';
 import { STANDARD_TIME_OPTIONS } from '../lib/constants';
+import { parseTimeToMinutes, to24HourTime, to12HourTime, isDemoAccount } from '../lib/utils';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -71,8 +74,8 @@ export async function fetchBookingsFromApi(): Promise<void> {
         userEmail: b.userEmail,
         department: b.department || '',
         date: b.bookingDate ? new Date(b.bookingDate).toISOString().split('T')[0] : b.date,
-        startTime: b.startTime,
-        endTime: b.endTime,
+        startTime: to12HourTime(b.startTime),
+        endTime: to12HourTime(b.endTime),
         quantity: b.requestedQuantity || b.quantity,
         purpose: b.purpose,
         notes: b.notes,
@@ -104,6 +107,19 @@ if (typeof window !== 'undefined') {
   }, 100);
 }
 
+function getCurrentUserEmail(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = localStorage.getItem('resourcehub_auth');
+    if (stored) {
+      return JSON.parse(stored)?.user?.email || null;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 function loadInitialBookings(): Booking[] {
   if (typeof window !== 'undefined') {
     try {
@@ -111,7 +127,7 @@ function loadInitialBookings(): Booking[] {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Remove old mock/fake items with mock references like RHB-2026-0142
+          // Remove old mock/fake items with mock references like RHB-2026-0142 unless demo user
           const realOnly = parsed.filter(
             (b) => !b.id?.startsWith('BK-014') && !b.bookingReference?.startsWith('RHB-2026-014')
           );
@@ -165,6 +181,15 @@ export const bookingStore = {
     return () => listeners.delete(listener);
   },
 
+  resetForSession() {
+    currentState = {
+      bookings: [],
+      selectedBooking: null,
+      isLoading: false,
+    };
+    notify();
+  },
+
   getAll(): Booking[] {
     return currentState.bookings;
   },
@@ -179,7 +204,8 @@ export const bookingStore = {
     date: string,
     startTime: string,
     endTime: string,
-    requestedQuantity: number = 1
+    requestedQuantity: number = 1,
+    excludeBookingId?: string
   ): AvailabilityResult {
     const resource = resourceStore.getById(resourceId);
     if (!resource) {
@@ -192,48 +218,72 @@ export const bookingStore = {
       };
     }
 
-    if (resource.status === 'Maintenance') {
+    if (resource.status === 'Maintenance' || resource.status === 'Unavailable') {
       return {
         isAvailable: false,
         remainingQuantity: 0,
         totalQuantity: resource.totalQuantity,
         maxConcurrentBooked: resource.totalQuantity,
-        reason: 'Resource is currently flagged for scheduled maintenance.',
+        reason: `Resource is currently flagged as ${resource.status}.`,
       };
     }
 
+    const reqStartMin = parseTimeToMinutes(startTime);
+    const reqEndMin = parseTimeToMinutes(endTime);
+
+    if (reqStartMin >= reqEndMin) {
+      return {
+        isAvailable: false,
+        remainingQuantity: 0,
+        totalQuantity: resource.totalQuantity,
+        maxConcurrentBooked: 0,
+        reason: 'End time must be after start time.',
+      };
+    }
+
+    const usableCap = Math.min(resource.totalQuantity, Math.max(0, resource.availableQuantity));
+
     const activeBookings = currentState.bookings.filter((b) => {
+      if (excludeBookingId && b.id === excludeBookingId) return false;
       if (b.resourceId !== resourceId) return false;
       if (b.date !== date) return false;
       if (b.status === 'Cancelled' || b.status === 'Rejected' || b.status === 'Completed') return false;
 
-      return b.startTime < endTime && b.endTime > startTime;
+      const bStart = parseTimeToMinutes(b.startTime);
+      const bEnd = parseTimeToMinutes(b.endTime);
+      return bStart < reqEndMin && bEnd > reqStartMin;
     });
 
     if (activeBookings.length === 0) {
-      const remainingQuantity = resource.totalQuantity;
+      const remainingQuantity = usableCap > 0 ? resource.totalQuantity : 0;
       return {
         isAvailable: remainingQuantity >= requestedQuantity,
         remainingQuantity,
         totalQuantity: resource.totalQuantity,
         maxConcurrentBooked: 0,
+        reason:
+          remainingQuantity >= requestedQuantity
+            ? undefined
+            : `Requested ${requestedQuantity} unit(s), but fleet capacity is ${remainingQuantity}.`,
       };
     }
 
-    const boundaryPoints = new Set<string>();
-    boundaryPoints.add(startTime);
-    boundaryPoints.add(endTime);
+    const boundaryPoints = new Set<number>();
+    boundaryPoints.add(reqStartMin);
+    boundaryPoints.add(reqEndMin);
 
     for (const b of activeBookings) {
-      if (b.startTime > startTime && b.startTime < endTime) {
-        boundaryPoints.add(b.startTime);
+      const bStart = parseTimeToMinutes(b.startTime);
+      const bEnd = parseTimeToMinutes(b.endTime);
+      if (bStart > reqStartMin && bStart < reqEndMin) {
+        boundaryPoints.add(bStart);
       }
-      if (b.endTime > startTime && b.endTime < endTime) {
-        boundaryPoints.add(b.endTime);
+      if (bEnd > reqStartMin && bEnd < reqEndMin) {
+        boundaryPoints.add(bEnd);
       }
     }
 
-    const sortedPoints = Array.from(boundaryPoints).sort();
+    const sortedPoints = Array.from(boundaryPoints).sort((a, b) => a - b);
 
     let maxConcurrentBooked = 0;
     for (let i = 0; i < sortedPoints.length - 1; i++) {
@@ -241,7 +291,11 @@ export const bookingStore = {
       const subEnd = sortedPoints[i + 1];
 
       const concurrentQty = activeBookings
-        .filter((b) => b.startTime <= subStart && b.endTime >= subEnd)
+        .filter((b) => {
+          const bStart = parseTimeToMinutes(b.startTime);
+          const bEnd = parseTimeToMinutes(b.endTime);
+          return bStart <= subStart && bEnd >= subEnd;
+        })
         .reduce((sum, b) => sum + b.quantity, 0);
 
       if (concurrentQty > maxConcurrentBooked) {
@@ -259,7 +313,141 @@ export const bookingStore = {
       maxConcurrentBooked,
       reason: isAvailable
         ? undefined
-        : `Only ${remainingQuantity} unit(s) available concurrently during ${startTime} - ${endTime} (peak booked is ${maxConcurrentBooked} of ${resource.totalQuantity}).`,
+        : `Only ${remainingQuantity} unit(s) available during ${to12HourTime(startTime)} - ${to12HourTime(endTime)} (peak booked is ${maxConcurrentBooked} of ${resource.totalQuantity}).`,
+    };
+  },
+
+  getAlternativeSlots(
+    resourceId: string,
+    date: string,
+    requestedQuantity: number = 1,
+    preferredStartTime: string = '09:00 AM',
+    preferredEndTime: string = '12:00 PM'
+  ): AlternativeSlotSuggestion[] {
+    const resource = resourceStore.getById(resourceId);
+    if (!resource || resource.status === 'Maintenance' || resource.status === 'Unavailable') {
+      return [];
+    }
+
+    const prefStartMin = parseTimeToMinutes(preferredStartTime);
+    const prefEndMin = parseTimeToMinutes(preferredEndTime);
+    const rawHours = Math.round((prefEndMin - prefStartMin) / 60);
+    const spanSteps = rawHours >= 1 && rawHours <= 8 ? rawHours : 2;
+
+    const suggestions: AlternativeSlotSuggestion[] = [];
+    const seen = new Set<string>();
+
+    const scanDay = (targetDate: string, isSameDate: boolean) => {
+      for (let i = 0; i <= STANDARD_TIME_OPTIONS.length - 1 - spanSteps; i++) {
+        const sTime = STANDARD_TIME_OPTIONS[i];
+        const eTime = STANDARD_TIME_OPTIONS[i + spanSteps];
+        if (isSameDate && sTime === preferredStartTime && eTime === preferredEndTime) continue;
+
+        const check = this.checkAvailability(resourceId, targetDate, sTime, eTime, requestedQuantity);
+        if (check.isAvailable && check.remainingQuantity >= requestedQuantity) {
+          const key = `${targetDate}_${sTime}_${eTime}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            suggestions.push({
+              date: targetDate,
+              startTime: sTime,
+              endTime: eTime,
+              remainingQuantity: check.remainingQuantity,
+              isSameDate,
+            });
+          }
+        }
+        if (suggestions.length >= 6) return;
+      }
+    };
+
+    // 1. Same day matching duration
+    scanDay(date, true);
+
+    // 2. Fallback: shorter 1-hour slots on same day if full-duration slots unavailable
+    if (suggestions.length < 3 && spanSteps > 1) {
+      for (let i = 0; i < STANDARD_TIME_OPTIONS.length - 1; i++) {
+        const sTime = STANDARD_TIME_OPTIONS[i];
+        const eTime = STANDARD_TIME_OPTIONS[i + 1];
+        const check = this.checkAvailability(resourceId, date, sTime, eTime, requestedQuantity);
+        if (check.isAvailable && check.remainingQuantity >= requestedQuantity) {
+          const key = `${date}_${sTime}_${eTime}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            suggestions.push({
+              date,
+              startTime: sTime,
+              endTime: eTime,
+              remainingQuantity: check.remainingQuantity,
+              isSameDate: true,
+            });
+          }
+        }
+        if (suggestions.length >= 5) break;
+      }
+    }
+
+    // 3. Upcoming 3 days if still fewer than 4 options
+    if (suggestions.length < 4 && date) {
+      const base = new Date(`${date}T00:00:00`);
+      if (!isNaN(base.getTime())) {
+        for (let offset = 1; offset <= 3; offset++) {
+          const nextD = new Date(base);
+          nextD.setDate(base.getDate() + offset);
+          const nextDateStr = nextD.toISOString().split('T')[0];
+          scanDay(nextDateStr, false);
+          if (suggestions.length >= 6) break;
+        }
+      }
+    }
+
+    return suggestions.slice(0, 6);
+  },
+
+  getSchedulingConflicts(bookingOrId: string | Booking): SchedulingConflictInfo {
+    const target = typeof bookingOrId === 'string' ? this.getById(bookingOrId) : bookingOrId;
+    if (!target) {
+      return {
+        hasOverlap: false,
+        exceedsCapacity: false,
+        peakConcurrentDemand: 0,
+        totalCapacity: 0,
+        conflictingBookings: [],
+      };
+    }
+
+    const resource = resourceStore.getById(target.resourceId);
+    const totalCapacity = resource?.totalQuantity ?? 1;
+    const tStart = parseTimeToMinutes(target.startTime);
+    const tEnd = parseTimeToMinutes(target.endTime);
+
+    const overlapping = currentState.bookings.filter((b) => {
+      if (b.id === target.id) return false;
+      if (b.resourceId !== target.resourceId) return false;
+      if (b.date !== target.date) return false;
+      if (b.status !== 'Pending' && b.status !== 'Approved') return false;
+      const bStart = parseTimeToMinutes(b.startTime);
+      const bEnd = parseTimeToMinutes(b.endTime);
+      return bStart < tEnd && bEnd > tStart;
+    });
+
+    const checkWithOthers = this.checkAvailability(
+      target.resourceId,
+      target.date,
+      target.startTime,
+      target.endTime,
+      target.quantity,
+      target.id
+    );
+
+    const peakWithSelf = checkWithOthers.maxConcurrentBooked + target.quantity;
+
+    return {
+      hasOverlap: overlapping.length > 0,
+      exceedsCapacity: !checkWithOthers.isAvailable || peakWithSelf > totalCapacity,
+      peakConcurrentDemand: peakWithSelf,
+      totalCapacity,
+      conflictingBookings: overlapping,
     };
   },
 
@@ -298,7 +486,7 @@ export const bookingStore = {
     if (!input.startTime || !input.endTime) {
       return { success: false, error: 'Please select both start and end times.' };
     }
-    if (input.startTime >= input.endTime) {
+    if (parseTimeToMinutes(input.startTime) >= parseTimeToMinutes(input.endTime)) {
       return { success: false, error: 'End time must be after start time.' };
     }
     if (!input.quantity || input.quantity <= 0) {
@@ -435,8 +623,8 @@ export const bookingStore = {
           body: JSON.stringify({
             resourceId: newBooking.resourceId,
             bookingDate: newBooking.date,
-            startTime: newBooking.startTime,
-            endTime: newBooking.endTime,
+            startTime: to24HourTime(newBooking.startTime),
+            endTime: to24HourTime(newBooking.endTime),
             requestedQuantity: newBooking.quantity,
             purpose: newBooking.purpose,
             notes: newBooking.notes,
@@ -487,13 +675,14 @@ export const bookingStore = {
     const booking = this.getById(id);
     if (!booking || booking.status !== 'Pending') return false;
 
-    // Re-check availability before approving
+    // Re-check availability before approving (exclude self)
     const availability = this.checkAvailability(
       booking.resourceId,
       booking.date,
       booking.startTime,
       booking.endTime,
-      booking.quantity
+      booking.quantity,
+      booking.id
     );
 
     if (!availability.isAvailable) {

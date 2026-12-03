@@ -2,6 +2,7 @@
 
 import { Resource, ResourceFilterParams } from '../types/resource';
 import { mockResources } from '../data/mock-resources';
+import { isDemoAccount } from '../lib/utils';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -26,8 +27,22 @@ function getAuthToken(): string | null {
   return null;
 }
 
+function isStoredDemoSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const stored = localStorage.getItem('resourcehub_auth');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return isDemoAccount(parsed?.user?.email);
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 let currentState: ResourceStoreState = {
-  resources: [...mockResources],
+  resources: isStoredDemoSession() ? [...mockResources] : [],
   isLoading: false,
 };
 
@@ -81,14 +96,22 @@ export async function fetchResourcesFromApi(): Promise<void> {
         };
       });
 
-      if (backendResources.length > 0) {
-        currentState = {
-          ...currentState,
-          resources: backendResources,
-          isLoading: false,
-        };
-        notify();
-      }
+      const isDemo = isStoredDemoSession();
+      // For real users, ALWAYS use exact backend array (even if empty []) so mock resources never leak.
+      // For demo accounts, keep mockResources fallback only if backend DB has 0 seeded items.
+      const nextResources =
+        backendResources.length > 0
+          ? backendResources
+          : isDemo
+          ? [...mockResources]
+          : [];
+
+      currentState = {
+        ...currentState,
+        resources: nextResources,
+        isLoading: false,
+      };
+      notify();
     }
   } catch (err) {
     console.warn('Backend API not reachable for resource sync', err);
@@ -110,6 +133,15 @@ export const resourceStore = {
   subscribe(listener: (state: ResourceStoreState) => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
+  },
+
+  resetForSession(userEmail?: string | null) {
+    currentState = {
+      ...currentState,
+      resources: isDemoAccount(userEmail) ? [...mockResources] : [],
+      isLoading: false,
+    };
+    notify();
   },
 
   getAll(): Resource[] {
@@ -154,6 +186,7 @@ export const resourceStore = {
             name: resource.name,
             description: resource.description,
             category: resource.category,
+            images: resource.imageUrl ? [resource.imageUrl] : [],
             location: resource.location,
             totalQuantity: resource.totalQuantity,
             features: resource.features,
@@ -200,6 +233,34 @@ export const resourceStore = {
       resources: newResources,
     };
     notify();
+
+    if (typeof window !== 'undefined') {
+      const token = getAuthToken();
+      if (token && !id.startsWith('RES-')) {
+        fetch(`${API_URL}/resources/${id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            name: updated.name,
+            description: updated.description,
+            category: updated.category,
+            images: updated.imageUrl ? [updated.imageUrl] : [],
+            location: updated.location,
+            totalQuantity: updated.totalQuantity,
+            isActive: updated.status !== 'Maintenance',
+            features: updated.features,
+            specifications: updated.specifications || [],
+            usageInstructions: updated.rules || [],
+            requiresApproval: updated.requiresApproval,
+            maxDurationHours: updated.maxDurationHours,
+          }),
+        }).catch((e) => console.warn('Could not sync resource update to backend', e));
+      }
+    }
+
     return updated;
   },
 
@@ -212,6 +273,19 @@ export const resourceStore = {
       resources: currentState.resources.filter((r) => r.id !== id),
     };
     notify();
+
+    if (typeof window !== 'undefined') {
+      const token = getAuthToken();
+      if (token && !id.startsWith('RES-')) {
+        fetch(`${API_URL}/resources/${id}`, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }).catch((e) => console.warn('Could not sync resource deletion to backend', e));
+      }
+    }
+
     return true;
   },
 

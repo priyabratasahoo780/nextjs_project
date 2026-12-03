@@ -8,6 +8,7 @@ import { Booking } from '@/types/booking';
 import { Resource } from '@/types/resource';
 import BookingStatusBadge from '@/components/bookings/booking-status';
 import BookingTimeline from '@/components/bookings/booking-timeline';
+import QRCodeBadge from '@/components/issue-return/qr-code-badge';
 import { CalendarIcon, ClockIcon, MapPinIcon } from '@/components/ui/icons';
 
 export default function AdminBookingDetailPage({
@@ -159,13 +160,21 @@ export default function AdminBookingDetailPage({
             </p>
           </div>
 
-          <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs text-left sm:text-right">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              Creation Timestamp
-            </span>
-            <span className="text-xs font-mono font-bold text-slate-800 block mt-0.5">
-              {new Date(booking.createdAt).toLocaleString()}
-            </span>
+          <div className="flex items-center gap-4 shrink-0">
+            <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs text-left sm:text-right">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                Creation Timestamp
+              </span>
+              <span className="text-xs font-mono font-bold text-slate-800 block mt-0.5">
+                {new Date(booking.createdAt).toLocaleString()}
+              </span>
+            </div>
+            <QRCodeBadge
+              reference={booking.bookingReference}
+              size={84}
+              showText={false}
+              label="Booking QR"
+            />
           </div>
         </div>
 

@@ -547,6 +547,10 @@ export default function AdminBookingsPage() {
                   const resourceImg = b.resourceImageUrl || getResourceImage(b.resourceId, b.resourceName);
                   const formattedDate = formatDateDisplay(b.date);
                   const createdDate = b.createdAt ? new Date(b.createdAt).toLocaleDateString('en-GB') : '19/11/2026';
+                  const conflictInfo =
+                    b.status === 'Pending' || b.status === 'Approved'
+                      ? bookingStore.getSchedulingConflicts(b)
+                      : null;
 
                   return (
                     <tr key={b.id} className="hover:bg-[#F5F6FC]/60 transition-colors">
@@ -602,6 +606,18 @@ export default function AdminBookingsPage() {
                           <ClockIcon size={13} className="text-[#737995] shrink-0" />
                           <span>{b.startTime} - {b.endTime}</span>
                         </div>
+                        {conflictInfo?.exceedsCapacity ? (
+                          <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                            <svg className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                            </svg>
+                            <span>Conflict: {conflictInfo.peakConcurrentDemand}/{conflictInfo.totalCapacity} Units</span>
+                          </span>
+                        ) : conflictInfo?.hasOverlap ? (
+                          <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                            <span>Overlaps {conflictInfo.conflictingBookings.length} booking(s)</span>
+                          </span>
+                        ) : null}
                       </td>
 
                       {/* Quantity */}
@@ -777,6 +793,33 @@ export default function AdminBookingsPage() {
                 {actionError}
               </div>
             )}
+
+            {(() => {
+              const modalConflict = bookingStore.getSchedulingConflicts(selectedBookingForAction.booking);
+              if (!modalConflict.hasOverlap) return null;
+              return (
+                <div
+                  className={`p-3 rounded-xl border text-xs space-y-1 ${
+                    modalConflict.exceedsCapacity
+                      ? 'bg-rose-50 border-rose-200 text-rose-800'
+                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  <p className="font-bold">
+                    {modalConflict.exceedsCapacity
+                      ? `Inventory Conflict Detected (${modalConflict.peakConcurrentDemand} of ${modalConflict.totalCapacity} units demanded)`
+                      : `Overlapping Window (${modalConflict.conflictingBookings.length} concurrent request(s), stock sufficient)`}
+                  </p>
+                  <div className="text-[11px] space-y-0.5 opacity-90">
+                    {modalConflict.conflictingBookings.slice(0, 3).map((cb) => (
+                      <p key={cb.id}>
+                        &bull; {cb.bookingReference} ({cb.userName}, {cb.startTime}-{cb.endTime}, {cb.quantity} unit(s), {cb.status})
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">

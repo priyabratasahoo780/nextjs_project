@@ -279,6 +279,14 @@ export const issueReturnStore = {
     return () => listeners.delete(listener);
   },
 
+  resetForSession() {
+    currentState = {
+      issues: [],
+      isLoading: false,
+    };
+    notify();
+  },
+
   getAllIssues(): IssueRecord[] {
     const today = new Date().toISOString().split('T')[0];
 

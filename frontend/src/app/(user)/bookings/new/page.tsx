@@ -10,6 +10,7 @@ import { Booking } from '@/types/booking';
 function NewBookingContent() {
   const searchParams = useSearchParams();
   const preselectedResourceId = searchParams.get('resourceId') || '';
+  const preselectedDate = searchParams.get('date') || '';
 
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
 
@@ -81,6 +82,7 @@ function NewBookingContent() {
           <div className="bg-white rounded-3xl border border-[#E7E8F1] p-6 sm:p-8 shadow-2xs space-y-6">
             <BookingForm
               initialResourceId={preselectedResourceId}
+              initialDate={preselectedDate}
               onSuccess={(booking) => setConfirmedBooking(booking)}
               onCancel={() => window.history.back()}
             />

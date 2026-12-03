@@ -10,6 +10,7 @@ import { Resource } from '@/types/resource';
 import { User } from '@/types/user';
 import BookingStatusBadge from '@/components/bookings/booking-status';
 import { CalendarIcon, ClockIcon, MapPinIcon, BookingsIcon } from '@/components/ui/icons';
+import { isDemoAccount } from '@/lib/utils';
 
 export default function UserDashboardPage() {
   const [mounted, setMounted] = useState(false);
@@ -157,43 +158,85 @@ export default function UserDashboardPage() {
         </div>
       </div>
 
-      {/* Promotional Resource Banner */}
-      <div className="bg-gradient-to-r from-[#171A35] via-[#21264B] to-[#171A35] rounded-2xl p-6 sm:p-7 text-white shadow-md border border-[#2B325F] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="space-y-2 relative z-10 max-w-xl">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 text-[#A5B4FC] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/40">
-            Featured Creative & High-Performance Pool
-          </div>
-          <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
-            Elevate Your Academic Projects with High-End Gear
-          </h2>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            Sony FX3 Cinema Cameras, MacBook Pro M3 Max Workstations, and VR Headsets are in stock. Reserve 24–48 hours ahead for prioritized clearance.
-          </p>
-          <div className="pt-2">
-            <Link
-              href="/resources"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-white text-[#171A35] hover:bg-slate-100 text-xs font-bold rounded-xl transition shadow-xs"
-            >
-              <span>Explore Featured Assets</span>
-              <span>&rarr;</span>
-            </Link>
-          </div>
-        </div>
+      {/* Featured University Resource Pool (Dynamic — only shows real campus assets unless Demo) */}
+      {(() => {
+        const isDemo = isDemoAccount(currentUser?.email);
+        const featured = resources[0];
+        if (resources.length === 0 && !isDemo) {
+          return (
+            <div className="bg-gradient-to-r from-[#171A35] via-[#21264B] to-[#171A35] rounded-2xl p-6 sm:p-7 text-white shadow-md border border-[#2B325F] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+              <div className="space-y-2 relative z-10 max-w-xl">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 text-[#A5B4FC] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/40">
+                  {currentUser?.universityName || 'University Resource Pool'}
+                </div>
+                <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+                  Your Campus Catalogue Is Ready
+                </h2>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  No equipment or rooms have been added by your university administrator yet. Once your admin enrolls resources under your campus ID, they will appear here automatically.
+                </p>
+                <div className="pt-2">
+                  <Link
+                    href="/bookings/new"
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-white text-[#171A35] hover:bg-slate-100 text-xs font-bold rounded-xl transition shadow-xs"
+                  >
+                    <span>Request Custom Unlisted Item</span>
+                    <span>&rarr;</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          );
+        }
 
-        <div className="relative shrink-0 flex items-center justify-center md:justify-end">
-          <div className="relative w-44 h-28 sm:w-56 sm:h-32 rounded-xl overflow-hidden shadow-xl border border-white/20 group">
-            <img
-              src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80"
-              alt="Featured Camera Equipment"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
-            <span className="absolute bottom-2 left-2 text-[10px] font-bold text-white bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded">
-              Sony FX3 Cinema Kit
-            </span>
+        const heroTitle = featured
+          ? `${featured.name} & Campus Assets Ready`
+          : 'Elevate Your Academic Projects with Campus Gear';
+        const heroDesc = featured
+          ? `${resources.length} resource kit(s) enrolled for ${currentUser?.universityName || 'your campus'}. Check live slot availability and reserve ahead for fast clearance.`
+          : 'Browse available workstations, studio cameras, and lab instruments for prioritized clearance.';
+        const heroImg =
+          featured?.imageUrl ||
+          'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80';
+        const heroBadge = featured?.name || 'Featured Campus Pool';
+
+        return (
+          <div className="bg-gradient-to-r from-[#171A35] via-[#21264B] to-[#171A35] rounded-2xl p-6 sm:p-7 text-white shadow-md border border-[#2B325F] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+            <div className="space-y-2 relative z-10 max-w-xl">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 text-[#A5B4FC] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/40">
+                {currentUser?.universityName || 'Featured Campus Pool'}
+              </div>
+              <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+                {heroTitle}
+              </h2>
+              <p className="text-xs text-slate-300 leading-relaxed">{heroDesc}</p>
+              <div className="pt-2">
+                <Link
+                  href="/resources"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-white text-[#171A35] hover:bg-slate-100 text-xs font-bold rounded-xl transition shadow-xs"
+                >
+                  <span>Explore Campus Assets</span>
+                  <span>&rarr;</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="relative shrink-0 flex items-center justify-center md:justify-end">
+              <div className="relative w-44 h-28 sm:w-56 sm:h-32 rounded-xl overflow-hidden shadow-xl border border-white/20 group">
+                <img
+                  src={heroImg}
+                  alt={heroBadge}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
+                <span className="absolute bottom-2 left-2 text-[10px] font-bold text-white bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded max-w-[90%] truncate">
+                  {heroBadge}
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* 4 Statistics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

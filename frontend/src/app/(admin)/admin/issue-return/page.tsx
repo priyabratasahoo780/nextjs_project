@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { issueReturnStore, fetchIssuesFromApi } from '@/store/issue-return-store';
 import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
 import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
+import { authStore } from '@/store/auth-store';
+import { isDemoAccount } from '@/lib/utils';
 
 interface TrendPoint {
   date: string;
@@ -302,7 +304,8 @@ export default function IssueReturnManagementPage() {
   const [dateRange, setDateRange] = useState<'30' | '7' | 'month' | 'all'>('30');
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
   const [trendMode, setTrendMode] = useState<'monthly' | 'weekly'>('monthly');
-  const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(4); // Default pinned to index 4 as in reference
+  const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(4);
+  const [storeTick, setStoreTick] = useState(0);
 
   const dateDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -311,6 +314,16 @@ export default function IssueReturnManagementPage() {
     fetchIssuesFromApi();
     fetchBookingsFromApi();
     fetchResourcesFromApi();
+
+    const bump = () => setStoreTick((t) => t + 1);
+    const unsubI = issueReturnStore.subscribe(bump);
+    const unsubB = bookingStore.subscribe(bump);
+    const unsubR = resourceStore.subscribe(bump);
+    return () => {
+      unsubI();
+      unsubB();
+      unsubR();
+    };
   }, []);
 
   // Close date dropdown on click outside
@@ -324,8 +337,113 @@ export default function IssueReturnManagementPage() {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Active dataset for selected timeframe
-  const currentConfig = PERIOD_CONFIGS[dateRange];
+  // Compute real live dataset for non-demo admins; preserve demo showcase only for demo accounts
+  const currentConfig: PeriodDataset = useMemo(() => {
+    const userEmail = authStore.getState().user?.email;
+    const isDemo = isDemoAccount(userEmail);
+    const issues = issueReturnStore.getAllIssues();
+    const returns = issueReturnStore.getAllReturns();
+    const bookings = bookingStore.getAll();
+    const resources = resourceStore.getAll();
+
+    if (isDemo && issues.length === 0 && bookings.length === 0) {
+      return PERIOD_CONFIGS[dateRange];
+    }
+
+    const toIssue = bookings.filter((b) => b.status === 'Approved' && !b.issuedAt).length;
+    const issued = issues.filter((i) => i.outstandingQuantity > 0).length;
+    const returnedCount = returns.length;
+    const overdueCount = issues.filter((i) => i.status === 'Overdue').length;
+    const totalCirculations = issues.length + returnedCount;
+
+    const totalCond = Math.max(returns.length, 1);
+    const countCond = (c: string) => returns.filter((r) => r.condition === c).length;
+    const pctCond = (c: string) => (returns.length === 0 ? 0 : Math.round((countCond(c) / totalCond) * 100));
+
+    const onTimeCount = Math.max(0, issues.length - overdueCount);
+    const complianceDenom = Math.max(issues.length, 1);
+    const onTimePercent = issues.length === 0 ? 100 : Math.round((onTimeCount / complianceDenom) * 100);
+    const overduePercent = issues.length === 0 ? 0 : Math.max(0, 100 - onTimePercent);
+
+    const eqMap = new Map<string, { name: string; category: string; issues: number; image: string }>();
+    issues.forEach((iss) => {
+      const key = iss.resourceId || iss.resourceName;
+      const resMatch = resources.find((r) => r.id === iss.resourceId || r.name === iss.resourceName);
+      const curr = eqMap.get(key) || {
+        name: iss.resourceName,
+        category: iss.category || 'General',
+        issues: 0,
+        image: iss.resourceImageUrl || resMatch?.imageUrl || '',
+      };
+      curr.issues += iss.issuedQuantity;
+      eqMap.set(key, curr);
+    });
+
+    const frequentEquipment = Array.from(eqMap.values())
+      .sort((a, b) => b.issues - a.issues)
+      .slice(0, 3)
+      .map((eq, idx) => ({ rank: idx + 1, ...eq }));
+
+    const labels =
+      trendMode === 'weekly'
+        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'];
+    const emptyTrend = labels.map((d) => ({ date: d, dispatched: 0, returned: 0 }));
+
+    issues.forEach((iss) => {
+      const dt = new Date(`${iss.issueDate}T00:00:00`);
+      if (!isNaN(dt.getTime())) {
+        const idx =
+          trendMode === 'weekly'
+            ? dt.getDay() === 0
+              ? 6
+              : dt.getDay() - 1
+            : Math.min(3, Math.floor((dt.getDate() - 1) / 7));
+        emptyTrend[idx].dispatched += iss.issuedQuantity;
+      }
+    });
+
+    returns.forEach((ret) => {
+      const dt = new Date(`${ret.actualReturnDate}T00:00:00`);
+      if (!isNaN(dt.getTime())) {
+        const idx =
+          trendMode === 'weekly'
+            ? dt.getDay() === 0
+              ? 6
+              : dt.getDay() - 1
+            : Math.min(3, Math.floor((dt.getDate() - 1) / 7));
+        emptyTrend[idx].returned += ret.returningQuantity;
+      }
+    });
+
+    return {
+      kpi: {
+        toIssue,
+        issued,
+        returns: returnedCount,
+        overdue: overdueCount,
+        totalCirculations,
+        growth: totalCirculations > 0 ? 'Live' : '0%',
+      },
+      monthlyTrends: emptyTrend,
+      weeklyTrends: emptyTrend,
+      auditedCount: returns.length,
+      conditionBreakdown: [
+        { name: 'Excellent', count: countCond('Excellent'), percent: pctCond('Excellent'), color: '#10B981' },
+        { name: 'Good', count: countCond('Good'), percent: pctCond('Good'), color: '#3B82F6' },
+        { name: 'Damaged', count: countCond('Damaged'), percent: pctCond('Damaged'), color: '#F59E0B' },
+        { name: 'Missing', count: countCond('Missing'), percent: pctCond('Missing'), color: '#EF4444' },
+      ],
+      compliance: {
+        onTimeCount,
+        onTimePercent,
+        overdueCount,
+        overduePercent,
+      },
+      frequentEquipment,
+    };
+  }, [dateRange, trendMode, storeTick]);
+
   const trendData = trendMode === 'monthly' ? currentConfig.monthlyTrends : currentConfig.weeklyTrends;
 
   // Active hover point for tooltips
@@ -1001,33 +1119,45 @@ export default function IssueReturnManagementPage() {
 
             {/* Equipment Rank Rows */}
             <div className="space-y-3 pt-2">
-              {currentConfig.frequentEquipment.map((eq) => (
-                <div
-                  key={eq.rank}
-                  className="flex items-center justify-between gap-3 p-2 rounded-xl hover:bg-[#F5F6FC] transition"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-xs font-black text-[#171B35] w-3 text-center">{eq.rank}</span>
-                    <div className="w-12 h-10 rounded-xl bg-slate-100 border border-[#E7E8F1] p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                      <img
-                        src={eq.image}
-                        alt={eq.name}
-                        className="max-h-full max-w-full object-contain"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-extrabold text-[#171B35] text-xs truncate">{eq.name}</p>
-                      <p className="text-[11px] text-[#737995] truncate">
-                        {eq.category} &bull; {eq.issues} Issues
-                      </p>
-                    </div>
-                  </div>
-
-                  <span className="px-2.5 py-1 rounded-xl bg-[#EDE9FE] text-[#6338E8] font-black text-xs shrink-0">
-                    {eq.issues}
-                  </span>
+              {currentConfig.frequentEquipment.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#737995]">
+                  No equipment has been issued yet.
                 </div>
-              ))}
+              ) : (
+                currentConfig.frequentEquipment.map((eq) => (
+                  <div
+                    key={eq.rank}
+                    className="flex items-center justify-between gap-3 p-2 rounded-xl hover:bg-[#F5F6FC] transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs font-black text-[#171B35] w-3 text-center">{eq.rank}</span>
+                      <div className="w-12 h-10 rounded-xl bg-slate-100 border border-[#E7E8F1] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                        {eq.image ? (
+                          <img
+                            src={eq.image}
+                            alt={eq.name}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        ) : (
+                          <svg className="w-5 h-5 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                          </svg>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-[#171B35] text-xs truncate">{eq.name}</p>
+                        <p className="text-[11px] text-[#737995] truncate">
+                          {eq.category} &bull; {eq.issues} Issues
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="px-2.5 py-1 rounded-xl bg-[#EDE9FE] text-[#6338E8] font-black text-xs shrink-0">
+                      {eq.issues}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 

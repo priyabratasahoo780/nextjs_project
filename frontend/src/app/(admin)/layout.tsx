@@ -16,6 +16,9 @@ import {
   BellIcon,
 } from '@/components/ui/icons';
 import { authStore } from '@/store/auth-store';
+import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
+import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
+import { issueReturnStore, fetchIssuesFromApi } from '@/store/issue-return-store';
 import { User } from '@/types/user';
 
 export default function AdminLayout({
@@ -29,13 +32,31 @@ export default function AdminLayout({
   const [copiedCode, setCopiedCode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [overdueCount, setOverdueCount] = useState(0);
 
   useEffect(() => {
     setCurrentUser(authStore.getState().user);
+    fetchResourcesFromApi();
+    fetchBookingsFromApi();
+    fetchIssuesFromApi();
+
+    const syncAlerts = () => {
+      setPendingCount(bookingStore.getAll().filter((b) => b.status === 'Pending').length);
+      setOverdueCount(issueReturnStore.getOverdueIssues().length);
+    };
+    syncAlerts();
+
     const unsub = authStore.subscribe((state) => {
       setCurrentUser(state.user);
     });
-    return () => unsub();
+    const unsubB = bookingStore.subscribe(syncAlerts);
+    const unsubI = issueReturnStore.subscribe(syncAlerts);
+    return () => {
+      unsub();
+      unsubB();
+      unsubI();
+    };
   }, []);
 
   // Close mobile sidebar on route change
@@ -43,10 +64,11 @@ export default function AdminLayout({
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  const adminUniversityCode = currentUser?.universityCode || 'UNI-SWAMINARAYAN-9189';
-  const adminUniversityName = currentUser?.universityName || 'Swaminarayan University';
+  const adminUniversityCode = currentUser?.universityCode || '';
+  const adminUniversityName = currentUser?.universityName || 'My Institution';
 
   const handleCopyCode = () => {
+    if (!adminUniversityCode) return;
     navigator.clipboard.writeText(adminUniversityCode);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
@@ -54,6 +76,9 @@ export default function AdminLayout({
 
   const handleLogout = () => {
     authStore.logout();
+    resourceStore.resetForSession(null);
+    bookingStore.resetForSession();
+    issueReturnStore.resetForSession();
     router.push('/login');
   };
 
@@ -170,14 +195,14 @@ export default function AdminLayout({
             title="Click to view & edit Profile"
           >
             <div className="h-9 w-9 rounded-full bg-[#6338E8] text-white flex items-center justify-center text-xs font-black shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-              R
+              {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'A'}
             </div>
             <div className="text-xs min-w-0 flex-1">
               <p className="text-white font-extrabold truncate leading-tight group-hover:text-[#A5B4FC] transition-colors">
-                Dr Raj Shah
+                {currentUser?.name || 'Administrator'}
               </p>
               <p className="text-[#8B93B0] text-[11px] truncate mt-0.5">
-                rajshah@gmail.com
+                {currentUser?.email || ''}
               </p>
             </div>
             <span className="text-slate-400 group-hover:text-white transition-all text-xs font-bold">
@@ -214,18 +239,20 @@ export default function AdminLayout({
               </svg>
             </div>
 
-            {/* Registration Code Pill (Matching Image 2: UNI-SWAMINARAYAN-3328 (Copy)) */}
-            <button
-              type="button"
-              onClick={handleCopyCode}
-              title="Click to copy institution code"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border border-[#FDE68A] transition cursor-pointer shrink-0"
-            >
-              <span>{adminUniversityCode}</span>
-              <span className="font-sans font-semibold text-[10px] text-[#B45309]">
-                {copiedCode ? '✓ Copied' : '(Copy)'}
-              </span>
-            </button>
+            {/* Registration Code Pill */}
+            {adminUniversityCode && (
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                title="Click to copy institution code"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border border-[#FDE68A] transition cursor-pointer shrink-0"
+              >
+                <span>{adminUniversityCode}</span>
+                <span className="font-sans font-semibold text-[10px] text-[#B45309]">
+                  {copiedCode ? 'Copied' : '(Copy)'}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Right: System Live, Notification Bell, Avatar, Sign Out */}
@@ -255,10 +282,26 @@ export default function AdminLayout({
                     <span className="text-[10px] text-[#6338E8] font-semibold">Active</span>
                   </div>
                   <div className="py-2 space-y-2">
-                    <div className="p-2 bg-[#F5F6FC] rounded-xl">
-                      <p className="font-bold text-[#171B35]">Overdue Item Inspection</p>
-                      <p className="text-[11px] text-[#737995] mt-0.5">3 items flagged on circulation audit desk.</p>
-                    </div>
+                    <Link
+                      href="/admin/bookings"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="block p-2 bg-[#F5F6FC] hover:bg-[#EDE9FE]/60 rounded-xl transition"
+                    >
+                      <p className="font-bold text-[#171B35]">Pending Booking Reviews</p>
+                      <p className="text-[11px] text-[#737995] mt-0.5">
+                        {pendingCount} request(s) awaiting approval.
+                      </p>
+                    </Link>
+                    <Link
+                      href="/admin/issue-return/overdue"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="block p-2 bg-[#F5F6FC] hover:bg-rose-50 rounded-xl transition"
+                    >
+                      <p className="font-bold text-[#171B35]">Overdue Return Inspection</p>
+                      <p className="text-[11px] text-[#737995] mt-0.5">
+                        {overdueCount} overdue item(s) active.
+                      </p>
+                    </Link>
                   </div>
                 </div>
               )}
@@ -271,7 +314,7 @@ export default function AdminLayout({
               title="Admin Profile"
             >
               <div className="h-8 w-8 rounded-full bg-[#6338E8]/10 text-[#6338E8] flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs border border-[#6338E8]/20">
-                R
+                {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'A'}
               </div>
             </Link>
 

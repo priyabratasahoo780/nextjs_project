@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Booking } from '@/types/booking';
 import BookingStatusBadge from './booking-status';
+import QRCodeBadge from '@/components/issue-return/qr-code-badge';
 import { CalendarIcon, ClockIcon, MapPinIcon } from '@/components/ui/icons';
 
 interface BookingConfirmationProps {
@@ -15,8 +16,10 @@ export default function BookingConfirmation({ booking }: BookingConfirmationProp
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-lg text-center max-w-xl mx-auto space-y-6 animate-in fade-in zoom-in-95 duration-200">
       {/* Success Badge */}
-      <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-2xl font-bold shadow-xs">
-        ✓
+      <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
+        <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
       </div>
 
       <div>
@@ -29,18 +32,29 @@ export default function BookingConfirmation({ booking }: BookingConfirmationProp
         </p>
       </div>
 
-      {/* Ticket / Verification Slip Box */}
-      <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-left space-y-3.5">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              Reference Code
-            </span>
-            <span className="font-mono text-base font-black text-blue-600">
-              {booking.bookingReference}
-            </span>
+      {/* Ticket / Verification Slip Box + QR Pass */}
+      <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-left space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div className="space-y-1.5">
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                Reference Code
+              </span>
+              <span className="font-mono text-base font-black text-blue-600">
+                {booking.bookingReference}
+              </span>
+            </div>
+            <BookingStatusBadge status={booking.status} size="md" />
           </div>
-          <BookingStatusBadge status={booking.status} size="md" />
+
+          <div className="self-start sm:self-center">
+            <QRCodeBadge
+              reference={booking.bookingReference}
+              size={96}
+              showText={false}
+              allowDownload={true}
+            />
+          </div>
         </div>
 
         <div>

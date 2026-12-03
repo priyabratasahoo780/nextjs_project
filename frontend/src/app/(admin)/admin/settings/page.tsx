@@ -15,9 +15,9 @@ interface PolicySettings {
 }
 
 const DEFAULT_SETTINGS: PolicySettings = {
-  institutionName: 'Swaminarayan University',
-  portalEmail: 'rajshah@gmail.com',
-  campusCode: 'UNI-SWAMINARAYAN-9189',
+  institutionName: '',
+  portalEmail: '',
+  campusCode: '',
   maxConcurrentActiveBookings: 3,
   maxAdvanceBookingDays: 30,
   autoApproveStudentTier1: true,
@@ -43,9 +43,9 @@ export default function AdminSettingsPage() {
     }
 
     setSettings({
-      institutionName: user?.universityName || stored?.institutionName || DEFAULT_SETTINGS.institutionName,
-      portalEmail: user?.email && user.email.includes('raj') ? 'rajshah@gmail.com' : (stored?.portalEmail || DEFAULT_SETTINGS.portalEmail),
-      campusCode: user?.universityCode || stored?.campusCode || DEFAULT_SETTINGS.campusCode,
+      institutionName: user?.universityName || stored?.institutionName || '',
+      portalEmail: user?.email || stored?.portalEmail || '',
+      campusCode: user?.universityCode || stored?.campusCode || '',
       maxConcurrentActiveBookings: stored?.maxConcurrentActiveBookings ?? DEFAULT_SETTINGS.maxConcurrentActiveBookings,
       maxAdvanceBookingDays: stored?.maxAdvanceBookingDays ?? DEFAULT_SETTINGS.maxAdvanceBookingDays,
       autoApproveStudentTier1: stored?.autoApproveStudentTier1 ?? DEFAULT_SETTINGS.autoApproveStudentTier1,

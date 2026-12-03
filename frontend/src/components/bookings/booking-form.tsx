@@ -5,10 +5,13 @@ import { resourceStore } from '@/store/resource-store';
 import { bookingStore } from '@/store/booking-store';
 import { authStore } from '@/store/auth-store';
 import { Resource } from '@/types/resource';
-import { Booking, AvailabilityResult } from '@/types/booking';
+import { Booking, AvailabilityResult, AlternativeSlotSuggestion } from '@/types/booking';
+import { getTodayIsoDate } from '@/lib/utils';
+import { STANDARD_TIME_OPTIONS } from '@/lib/constants';
 
 interface BookingFormProps {
   initialResourceId?: string;
+  initialDate?: string;
   onSuccess?: (booking: Booking) => void;
   onCancel?: () => void;
 }
@@ -23,23 +26,11 @@ const CATEGORY_ITEMS = [
   { id: 'Sports Equipment', name: 'Sports Equipment' },
 ];
 
-const STANDARD_TIMES = [
-  '08:00 AM',
-  '09:00 AM',
-  '10:00 AM',
-  '11:00 AM',
-  '12:00 PM',
-  '01:00 PM',
-  '02:00 PM',
-  '03:00 PM',
-  '04:00 PM',
-  '05:00 PM',
-  '06:00 PM',
-  '07:00 PM',
-];
+const STANDARD_TIMES = STANDARD_TIME_OPTIONS;
 
 export default function BookingForm({
   initialResourceId = '',
+  initialDate = '',
   onSuccess,
   onCancel,
 }: BookingFormProps) {
@@ -75,7 +66,8 @@ export default function BookingForm({
   };
 
   // Form Fields
-  const [date, setDate] = useState('2026-11-20');
+  const todayIso = useMemo(() => getTodayIsoDate(), []);
+  const [date, setDate] = useState(() => (initialDate && initialDate >= getTodayIsoDate() ? initialDate : getTodayIsoDate()));
   const [startTime, setStartTime] = useState('09:00 AM');
   const [endTime, setEndTime] = useState('12:00 PM');
   const [activeQuickSlot, setActiveQuickSlot] = useState<string>('morning');
@@ -130,9 +122,11 @@ export default function BookingForm({
     });
   }, [resources, selectedCategory, categorySearchText]);
 
-  // Recalculate availability
+  // Recalculate availability & alternative slot suggestions
+  const [alternativeSlots, setAlternativeSlots] = useState<AlternativeSlotSuggestion[]>([]);
+
   useEffect(() => {
-    if (selectedResourceId && date && startTime && endTime) {
+    if (selectedResourceId && date && startTime && endTime && !isCustomMode) {
       const result = bookingStore.checkAvailability(
         selectedResourceId,
         date,
@@ -141,10 +135,24 @@ export default function BookingForm({
         quantity
       );
       setAvailabilityResult(result);
+
+      if (!result.isAvailable) {
+        const alts = bookingStore.getAlternativeSlots(
+          selectedResourceId,
+          date,
+          quantity,
+          startTime,
+          endTime
+        );
+        setAlternativeSlots(alts);
+      } else {
+        setAlternativeSlots([]);
+      }
     } else {
       setAvailabilityResult(null);
+      setAlternativeSlots([]);
     }
-  }, [selectedResourceId, date, startTime, endTime, quantity]);
+  }, [selectedResourceId, date, startTime, endTime, quantity, isCustomMode]);
 
   // Format date display (e.g. "20 Nov, 2026")
   const formattedDate = useMemo(() => {
@@ -236,9 +244,9 @@ export default function BookingForm({
           ? `[Custom Requested Item] ${notes.trim()}`
           : '[Custom Requested Item: Unlisted in catalogue]',
         userId: currentUser?.id,
-        userName: currentUser?.name || 'Rohit Kumar',
-        userEmail: currentUser?.email || 'rohit@gmail.com',
-        department: currentUser?.department || 'Computer Science & Engineering',
+        userName: currentUser?.name || 'Student Member',
+        userEmail: currentUser?.email || '',
+        department: currentUser?.department || 'General Academic',
       });
 
       setIsSubmitting(false);
@@ -283,9 +291,9 @@ export default function BookingForm({
       purpose,
       notes,
       userId: currentUser?.id,
-      userName: currentUser?.name || 'Rohit Kumar',
-      userEmail: currentUser?.email || 'rohit@gmail.com',
-      department: currentUser?.department || 'Computer Science & Engineering',
+      userName: currentUser?.name || 'Student Member',
+      userEmail: currentUser?.email || '',
+      department: currentUser?.department || 'General Academic',
     });
 
     setIsSubmitting(false);
@@ -358,10 +366,13 @@ export default function BookingForm({
     );
   };
 
-  const isMac = selectedResource?.name.toLowerCase().includes('macbook');
-  const availableUnitsDisplay = isMac ? 9 : selectedResource?.availableQuantity ?? 9;
-  const totalCapacityDisplay = selectedResource?.totalQuantity ?? 10;
-  const peakBookedDisplay = totalCapacityDisplay - availableUnitsDisplay > 0 ? totalCapacityDisplay - availableUnitsDisplay : 1;
+  const totalCapacityDisplay = selectedResource?.totalQuantity ?? 1;
+  const availableUnitsDisplay = availabilityResult
+    ? availabilityResult.remainingQuantity
+    : selectedResource?.availableQuantity ?? totalCapacityDisplay;
+  const peakBookedDisplay = availabilityResult
+    ? availabilityResult.maxConcurrentBooked
+    : Math.max(0, totalCapacityDisplay - availableUnitsDisplay);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -765,6 +776,7 @@ export default function BookingForm({
             </div>
             <input
               type="date"
+              min={todayIso}
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="w-full pl-9 pr-8 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm font-semibold text-[#171B35] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition cursor-pointer"
@@ -952,17 +964,107 @@ export default function BookingForm({
           </div>
         </div>
 
-        {/* Real-time Availability Callout Bar */}
-        <div className="bg-[#F5F6FC] border border-[#E7E8F1] rounded-2xl p-3.5 flex items-center gap-2.5 text-xs text-[#737995]">
-          <div className="w-5 h-5 rounded-full bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="16" x2="12" y2="12" />
-              <line x1="12" y1="8" x2="12.01" y2="8" />
-            </svg>
+        {/* Real-time Availability Callout Bar & Suggested Alternative Slots */}
+        {!isCustomMode && availabilityResult ? (
+          <div className="space-y-3">
+            <div
+              className={`rounded-2xl p-3.5 flex items-start sm:items-center justify-between gap-3 text-xs border ${
+                availabilityResult.isAvailable
+                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                  : 'bg-rose-50/80 border-rose-200 text-rose-900'
+              }`}
+            >
+              <div className="flex items-start sm:items-center gap-2.5">
+                <div
+                  className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 ${
+                    availabilityResult.isAvailable
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-rose-600 text-white'
+                  }`}
+                >
+                  {availabilityResult.isAvailable ? (
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : (
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  )}
+                </div>
+                <div>
+                  <p className="font-bold">
+                    {availabilityResult.isAvailable
+                      ? `Slot Available: ${availabilityResult.remainingQuantity} unit(s) free from ${startTime} to ${endTime}`
+                      : `Slot Unavailable (${startTime} - ${endTime})`}
+                  </p>
+                  {!availabilityResult.isAvailable && availabilityResult.reason && (
+                    <p className="text-[11px] text-rose-700 mt-0.5">{availabilityResult.reason}</p>
+                  )}
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
+                  availabilityResult.isAvailable
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-rose-100 text-rose-700'
+                }`}
+              >
+                {availabilityResult.isAvailable ? 'Ready to Book' : 'Conflict'}
+              </span>
+            </div>
+
+            {!availabilityResult.isAvailable && alternativeSlots.length > 0 && (
+              <div className="bg-[#FAF5FF] border border-[#DDD6FE] rounded-2xl p-4 space-y-2.5 animate-in fade-in duration-150">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#6338E8]">
+                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    <span>Suggested Alternative Available Time Slots</span>
+                  </div>
+                  <span className="text-[11px] text-[#737995]">Click any slot to apply</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {alternativeSlots.map((alt, idx) => (
+                    <button
+                      key={`${alt.date}-${alt.startTime}-${alt.endTime}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setDate(alt.date);
+                        setStartTime(alt.startTime);
+                        setEndTime(alt.endTime);
+                        setActiveQuickSlot('');
+                        setFormError(null);
+                      }}
+                      className="px-3 py-1.5 bg-white hover:bg-[#6338E8] hover:text-white border border-[#DDD6FE] hover:border-[#6338E8] text-[#171B35] rounded-xl text-xs font-bold transition shadow-2xs flex items-center gap-2 cursor-pointer group"
+                    >
+                      <span>
+                        {!alt.isSameDate ? `${alt.date} • ` : ''}
+                        {alt.startTime} - {alt.endTime}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 group-hover:bg-white/20 group-hover:text-white text-[10px] font-bold">
+                        {alt.remainingQuantity} free
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-          <span>Select a resource, date, and time window above to evaluate real-time availability.</span>
-        </div>
+        ) : (
+          <div className="bg-[#F5F6FC] border border-[#E7E8F1] rounded-2xl p-3.5 flex items-center gap-2.5 text-xs text-[#737995]">
+            <div className="w-5 h-5 rounded-full bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="16" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12.01" y2="8" />
+              </svg>
+            </div>
+            <span>Select a resource, date, and time window above to evaluate real-time availability.</span>
+          </div>
+        )}
       </div>
 
       {/* 5. Required Quantity * & Booking Purpose / Coursework * (2 Columns Side-by-Side) */}

@@ -9,6 +9,7 @@ import { authStore } from '@/store/auth-store';
 import { Booking } from '@/types/booking';
 import { Resource } from '@/types/resource';
 import { User } from '@/types/user';
+import { isDemoAccount } from '@/lib/utils';
 
 export default function AdminDashboardPage() {
   const [mounted, setMounted] = useState(false);
@@ -42,15 +43,26 @@ export default function AdminDashboardPage() {
     };
   }, []);
 
-  // 7 Top KPI Metrics
-  const totalResourcesCount = resources.length > 0 ? resources.length : 8;
-  const totalUnitsTracked = resources.reduce((sum, r) => sum + r.totalQuantity, 0) || 86;
-  const availableUnits = resources.reduce((sum, r) => sum + r.availableQuantity, 0) || 82;
-  const bookedCount = bookings.filter((b) => b.status === 'Approved').length || 1;
-  const pendingCount = bookings.filter((b) => b.status === 'Pending').length || 1;
-  const approvedCount = bookings.filter((b) => b.status === 'Approved').length || 1;
-  const rejectedCount = bookings.filter((b) => b.status === 'Rejected').length;
+  const isDemo = isDemoAccount(currentUser?.email);
+
+  // 7 Top KPI Metrics (Real values for real admins; demo fallbacks ONLY for demo account)
+  const totalResourcesCount = isDemo ? (resources.length > 0 ? resources.length : 8) : resources.length;
+  const totalUnitsTracked = isDemo ? (resources.reduce((sum, r) => sum + r.totalQuantity, 0) || 86) : resources.reduce((sum, r) => sum + r.totalQuantity, 0);
+  const availableUnits = isDemo ? (resources.reduce((sum, r) => sum + r.availableQuantity, 0) || 82) : resources.reduce((sum, r) => sum + r.availableQuantity, 0);
+  const approvedList = bookings.filter((b) => b.status === 'Approved');
+  const pendingList = bookings.filter((b) => b.status === 'Pending');
+  const completedList = bookings.filter((b) => b.status === 'Completed');
+  const cancelledList = bookings.filter((b) => b.status === 'Cancelled');
+  const rejectedList = bookings.filter((b) => b.status === 'Rejected');
+
+  const bookedCount = isDemo ? (approvedList.length || 1) : approvedList.length;
+  const pendingCount = isDemo ? (pendingList.length || 1) : pendingList.length;
+  const approvedCount = isDemo ? (approvedList.length || 1) : approvedList.length;
+  const rejectedCount = rejectedList.length;
+  const completedCount = completedList.length;
+  const cancelledCount = cancelledList.length;
   const overdueCount = issueReturnStore.getOverdueIssues().length;
+  const maintenanceCount = resources.filter((r) => r.status === 'Maintenance').length;
 
   // Approve / Decline Handlers
   const handleApprove = (bookingId: string) => {
@@ -67,8 +79,8 @@ export default function AdminDashboardPage() {
     setTimeout(() => setActionSuccessMessage(null), 4000);
   };
 
-  // Trend dataset matrix
-  const trendData = {
+  // Trend dataset matrix: dynamic from real bookings for real admins
+  const demoTrendData = {
     weekly: {
       points: [
         { label: 'Mon', bookings: 2, util: 50 },
@@ -106,131 +118,199 @@ export default function AdminDashboardPage() {
     },
   }[trendTimeframe];
 
-  // Category Fleet Configuration matching Image 2
-  const fleetCategories = [
-    {
-      name: 'Cameras',
-      icon: (
-        <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-          <circle cx="12" cy="13" r="4" />
-        </svg>
-      ),
-      inUse: 1,
-      total: 15,
-      loadPercent: 7,
-    },
-    {
-      name: 'Laptops',
-      icon: (
-        <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-          <line x1="2" y1="20" x2="22" y2="20" />
-        </svg>
-      ),
-      inUse: 1,
-      total: 25,
-      loadPercent: 4,
-    },
-    {
-      name: 'Projectors',
-      icon: (
-        <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <rect x="2" y="7" width="20" height="10" rx="2" />
-          <circle cx="17" cy="12" r="2" />
-          <line x1="7" y1="17" x2="7" y2="19" />
-          <line x1="17" y1="17" x2="17" y2="19" />
-        </svg>
-      ),
-      inUse: 0,
-      total: 10,
-      loadPercent: 0,
-    },
-    {
-      name: 'Meeting Rooms',
-      icon: (
-        <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-      ),
-      inUse: 0,
-      total: 3,
-      loadPercent: 0,
-    },
-    {
-      name: 'Laboratory Equipment',
-      icon: (
-        <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <path d="M10 2v7.31L4.62 19.46A2 2 0 0 0 6.38 22h11.24a2 2 0 0 0 1.76-2.54L14 9.31V2" />
-          <line x1="8.5" y1="2" x2="15.5" y2="2" />
-          <line x1="7" y1="15" x2="17" y2="15" />
-        </svg>
-      ),
-      inUse: 1,
-      total: 8,
-      loadPercent: 13,
-    },
-    {
-      name: 'Sports Equipment',
-      icon: (
-        <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M2 12h20" />
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-        </svg>
-      ),
-      inUse: 1,
-      total: 25,
-      loadPercent: 4,
-    },
-  ];
+  const computeRealTrend = () => {
+    const validBookings = bookings.filter((b) => b.status !== 'Cancelled' && b.status !== 'Rejected');
+    if (trendTimeframe === 'weekly') {
+      const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const counts = [0, 0, 0, 0, 0, 0, 0];
+      validBookings.forEach((b) => {
+        const d = new Date(`${b.date}T00:00:00`);
+        if (!isNaN(d.getTime())) {
+          const jsDay = d.getDay(); // 0=Sun..6=Sat
+          const idx = jsDay === 0 ? 6 : jsDay - 1;
+          counts[idx] += 1;
+        }
+      });
+      const maxC = Math.max(...counts, 1);
+      const pts = labels.map((label, idx) => ({
+        label,
+        bookings: counts[idx],
+        util: validBookings.length === 0 ? 0 : Math.round((counts[idx] / maxC) * 100),
+      }));
+      const avg = validBookings.length === 0 ? 0 : Math.round(pts.reduce((s, p) => s + p.util, 0) / pts.length);
+      return { points: pts, totalBookings: validBookings.length, avgUtil: avg };
+    }
+    if (trendTimeframe === 'daily') {
+      const slots = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00'];
+      const counts = [0, 0, 0, 0, 0, 0];
+      validBookings.forEach((b) => {
+        const s = (b.startTime || '').toLowerCase();
+        if (s.includes('08') || s.includes('09')) counts[0] += 1;
+        else if (s.includes('10') || s.includes('11')) counts[1] += 1;
+        else if (s.includes('12') || s.includes('01')) counts[2] += 1;
+        else if (s.includes('02') || s.includes('03')) counts[3] += 1;
+        else if (s.includes('04') || s.includes('05')) counts[4] += 1;
+        else counts[5] += 1;
+      });
+      const maxC = Math.max(...counts, 1);
+      const pts = slots.map((label, idx) => ({
+        label,
+        bookings: counts[idx],
+        util: validBookings.length === 0 ? 0 : Math.round((counts[idx] / maxC) * 100),
+      }));
+      const avg = validBookings.length === 0 ? 0 : Math.round(pts.reduce((s, p) => s + p.util, 0) / pts.length);
+      return { points: pts, totalBookings: validBookings.length, avgUtil: avg };
+    }
+    const weeks = ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'];
+    const counts = [0, 0, 0, 0];
+    validBookings.forEach((b) => {
+      const d = new Date(`${b.date}T00:00:00`);
+      if (!isNaN(d.getTime())) {
+        const idx = Math.min(3, Math.floor((d.getDate() - 1) / 7));
+        counts[idx] += 1;
+      }
+    });
+    const maxC = Math.max(...counts, 1);
+    const pts = weeks.map((label, idx) => ({
+      label,
+      bookings: counts[idx],
+      util: validBookings.length === 0 ? 0 : Math.round((counts[idx] / maxC) * 100),
+    }));
+    const avg = validBookings.length === 0 ? 0 : Math.round(pts.reduce((s, p) => s + p.util, 0) / pts.length);
+    return { points: pts, totalBookings: validBookings.length, avgUtil: avg };
+  };
 
-  // Top Booked Equipment items matching Image 3
-  const topBookedEquipment = [
-    {
-      rank: 1,
-      name: 'Apple MacBook Pro 16"',
-      category: 'Laptops',
-      units: 1,
-      percent: 100,
-      image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      rank: 2,
-      name: 'Sony Cinema FX3 Kit',
-      category: 'Cameras',
-      units: 1,
-      percent: 100,
-      image: 'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      rank: 3,
-      name: 'Sports Complex Equipment Kit',
-      category: 'Sports Equipment',
-      units: 0,
-      percent: 8,
-      image: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      rank: 4,
-      name: 'Microscope 400x HD',
-      category: 'Laboratory Equipment',
-      units: 0,
-      percent: 6,
-      image: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      rank: 5,
-      name: 'Meeting Room A',
-      category: 'Meeting Rooms',
-      units: 0,
-      percent: 4,
-      image: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
-    },
-  ];
+  const trendData = isDemo && bookings.length === 0 ? demoTrendData : computeRealTrend();
+
+  // Category Fleet Distribution (computed dynamically from real university inventory)
+  const categoryIconMap: Record<string, React.ReactNode> = {
+    Cameras: (
+      <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+        <circle cx="12" cy="13" r="4" />
+      </svg>
+    ),
+    Laptops: (
+      <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+        <line x1="2" y1="20" x2="22" y2="20" />
+      </svg>
+    ),
+    Projectors: (
+      <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <rect x="2" y="7" width="20" height="10" rx="2" />
+        <circle cx="17" cy="12" r="2" />
+        <line x1="7" y1="17" x2="7" y2="19" />
+        <line x1="17" y1="17" x2="17" y2="19" />
+      </svg>
+    ),
+    'Meeting Rooms': (
+      <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    ),
+    'Laboratory Equipment': (
+      <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path d="M10 2v7.31L4.62 19.46A2 2 0 0 0 6.38 22h11.24a2 2 0 0 0 1.76-2.54L14 9.31V2" />
+        <line x1="8.5" y1="2" x2="15.5" y2="2" />
+        <line x1="7" y1="15" x2="17" y2="15" />
+      </svg>
+    ),
+    'Sports Equipment': (
+      <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M2 12h20" />
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+      </svg>
+    ),
+  };
+
+  const baseCategoryNames = Array.from(
+    new Set([
+      'Cameras',
+      'Laptops',
+      'Projectors',
+      'Meeting Rooms',
+      'Laboratory Equipment',
+      'Sports Equipment',
+      ...resources.map((r) => r.category).filter(Boolean),
+    ])
+  );
+
+  const fleetCategories = baseCategoryNames.map((catName) => {
+    const matchingResources = resources.filter((r) => r.category === catName);
+    const total = matchingResources.reduce((s, r) => s + r.totalQuantity, 0);
+    const avail = matchingResources.reduce((s, r) => s + r.availableQuantity, 0);
+    const inUse = Math.max(0, total - avail);
+    const loadPercent = total > 0 ? Math.round((inUse / total) * 100) : 0;
+
+    return {
+      name: catName,
+      icon: categoryIconMap[catName] || (
+        <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+        </svg>
+      ),
+      inUse: isDemo && resources.length === 0 ? 1 : inUse,
+      total: isDemo && resources.length === 0 ? 10 : total,
+      loadPercent: isDemo && resources.length === 0 ? 10 : loadPercent,
+    };
+  });
+
+  // Top Booked Equipment computed from real university bookings & resources
+  const topBookedEquipment = (() => {
+    if (isDemo && bookings.length === 0) {
+      return [
+        {
+          rank: 1,
+          name: 'Apple MacBook Pro 16"',
+          category: 'Laptops',
+          units: 1,
+          percent: 100,
+          image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80',
+        },
+        {
+          rank: 2,
+          name: 'Sony Cinema FX3 Kit',
+          category: 'Cameras',
+          units: 1,
+          percent: 100,
+          image: 'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=800&q=80',
+        },
+      ];
+    }
+
+    const statsMap = new Map<string, { name: string; category: string; units: number; image: string }>();
+    bookings
+      .filter((b) => b.status !== 'Cancelled' && b.status !== 'Rejected')
+      .forEach((b) => {
+        const key = b.resourceId || b.resourceName;
+        const matchedRes = resources.find((r) => r.id === b.resourceId || r.name === b.resourceName);
+        const existing = statsMap.get(key) || {
+          name: b.resourceName,
+          category: b.category || 'General',
+          units: 0,
+          image: b.resourceImageUrl || matchedRes?.imageUrl || '',
+        };
+        existing.units += b.quantity;
+        statsMap.set(key, existing);
+      });
+
+    const sorted = Array.from(statsMap.values()).sort((a, b) => b.units - a.units).slice(0, 5);
+    const maxUnits = sorted[0]?.units || 1;
+    return sorted.map((item, idx) => ({
+      rank: idx + 1,
+      ...item,
+      percent: Math.round((item.units / maxUnits) * 100),
+    }));
+  })();
+
+  const recentBookingsList = bookings.slice(0, 5);
+  const totalStatusRecords = bookings.length;
+  const pct = (count: number) => (totalStatusRecords > 0 ? Math.round((count / totalStatusRecords) * 100) : 0);
 
 
   return (
@@ -243,7 +323,7 @@ export default function AdminDashboardPage() {
               INSTITUTIONAL ADMIN PORTAL
             </span>
             <span className="text-[10px] font-semibold text-[#737995]">
-              &bull; Swaminarayan University
+              &bull; {currentUser?.universityName || 'Registered Institution'}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#171B35] tracking-tight mt-1.5">
@@ -672,101 +752,57 @@ export default function AdminDashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {/* Row 1: MacBook Pro */}
-                  <tr className="hover:bg-slate-50/60 transition">
-                    <td className="py-3 font-bold text-[#2563EB]">
-                      <Link href="/admin/bookings" className="hover:underline">
-                        RHB-2026-08101
-                      </Link>
-                    </td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#6338E8] font-black text-[10px] flex items-center justify-center shrink-0">
-                          R
-                        </div>
-                        <span className="font-bold text-[#171B35]">rohit</span>
-                      </div>
-                    </td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-6 rounded-md bg-slate-100 border border-slate-200 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src="https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=400&q=80"
-                            alt="MacBook"
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        </div>
-                        <span className="font-bold text-[#171B35] truncate max-w-[130px]">Apple MacBook Pro 16&quot;</span>
-                      </div>
-                    </td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-1 font-semibold text-[#171B35]">
-                        <svg className="w-3 h-3 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                          <line x1="16" y1="2" x2="16" y2="6" />
-                          <line x1="8" y1="2" x2="8" y2="6" />
-                          <line x1="3" y1="10" x2="21" y2="10" />
-                        </svg>
-                        <span>20 Nov, 2026</span>
-                      </div>
-                      <span className="text-[10px] text-[#737995] block">09:00 AM &ndash; 12:00 PM</span>
-                    </td>
-                    <td className="py-3 text-right">
-                      <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#16A34A] font-bold text-[11px] inline-flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
-                        <span>Approved</span>
-                      </span>
-                    </td>
-                  </tr>
-
-                  {/* Row 2: Sony Cinema FX3 */}
-                  <tr className="hover:bg-slate-50/60 transition">
-                    <td className="py-3 font-bold text-[#2563EB]">
-                      <Link href="/admin/bookings" className="hover:underline">
-                        RHB-2026-08102
-                      </Link>
-                    </td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#6338E8] font-black text-[10px] flex items-center justify-center shrink-0">
-                          R
-                        </div>
-                        <span className="font-bold text-[#171B35]">rohit</span>
-                      </div>
-                    </td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-6 rounded-md bg-slate-100 border border-slate-200 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src="https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=400&q=80"
-                            alt="Sony FX3"
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        </div>
-                        <span className="font-bold text-[#171B35] truncate max-w-[130px]">Sony Cinema FX3 Kit</span>
-                      </div>
-                    </td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-1 font-semibold text-[#171B35]">
-                        <svg className="w-3 h-3 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                          <line x1="16" y1="2" x2="16" y2="6" />
-                          <line x1="8" y1="2" x2="8" y2="6" />
-                          <line x1="3" y1="10" x2="21" y2="10" />
-                        </svg>
-                        <span>21 Nov, 2026</span>
-                      </div>
-                      <span className="text-[10px] text-[#737995] block">02:00 PM &ndash; 05:00 PM</span>
-                    </td>
-                    <td className="py-3 text-right">
-                      <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#B45309] font-bold text-[11px] inline-flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
-                        <span>Pending</span>
-                      </span>
-                    </td>
-                  </tr>
+                  {recentBookingsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-[#737995]">
+                        No booking requests submitted for your institution yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    recentBookingsList.map((b) => (
+                      <tr key={b.id} className="hover:bg-slate-50/60 transition">
+                        <td className="py-3 font-bold text-[#2563EB]">
+                          <Link href={`/admin/bookings/${b.id}`} className="hover:underline">
+                            {b.bookingReference}
+                          </Link>
+                        </td>
+                        <td className="py-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#6338E8] font-black text-[10px] flex items-center justify-center shrink-0">
+                              {(b.userName || 'U').charAt(0).toUpperCase()}
+                            </div>
+                            <span className="font-bold text-[#171B35] truncate max-w-[110px]">{b.userName}</span>
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          <span className="font-bold text-[#171B35] truncate max-w-[140px] block">
+                            {b.resourceName}
+                          </span>
+                        </td>
+                        <td className="py-3">
+                          <span className="font-semibold text-[#171B35] block">{b.date}</span>
+                          <span className="text-[10px] text-[#737995] block">
+                            {b.startTime} &ndash; {b.endTime}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right">
+                          <span
+                            className={`px-2.5 py-1 rounded-full font-bold text-[11px] inline-flex items-center gap-1 ${
+                              b.status === 'Approved'
+                                ? 'bg-[#DCFCE7] text-[#16A34A]'
+                                : b.status === 'Pending'
+                                ? 'bg-[#FEF3C7] text-[#B45309]'
+                                : b.status === 'Rejected'
+                                ? 'bg-[#FEE2E2] text-[#EF4444]'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {b.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -775,7 +811,7 @@ export default function AdminDashboardPage() {
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
             <span>Showing recent requests</span>
             <Link href="/admin/bookings" className="text-[#6338E8] font-bold hover:underline">
-              View All 2 Bookings &rarr;
+              View All {bookings.length} Bookings &rarr;
             </Link>
           </div>
         </div>
@@ -815,12 +851,16 @@ export default function AdminDashboardPage() {
                   </div>
                   <div>
                     <h4 className="font-bold text-xs text-[#171B35]">Overdue Items</h4>
-                    <p className="text-[11px] text-[#737995] mt-0.5">No overdue items at the moment.</p>
+                    <p className="text-[11px] text-[#737995] mt-0.5">
+                      {overdueCount === 0
+                        ? 'No overdue items at the moment.'
+                        : `${overdueCount} overdue loan(s) require immediate follow-up.`}
+                    </p>
                   </div>
                 </div>
 
                 <span className="w-6 h-6 rounded-full bg-[#FEE2E2] text-[#EF4444] font-black text-xs flex items-center justify-center shrink-0">
-                  0
+                  {overdueCount}
                 </span>
               </div>
 
@@ -836,12 +876,16 @@ export default function AdminDashboardPage() {
                   </div>
                   <div>
                     <h4 className="font-bold text-xs text-[#171B35]">Pending Approvals</h4>
-                    <p className="text-[11px] text-[#737995] mt-0.5">1 booking request requires review.</p>
+                    <p className="text-[11px] text-[#737995] mt-0.5">
+                      {pendingCount === 0
+                        ? 'All pending requests cleared.'
+                        : `${pendingCount} booking request(s) require review.`}
+                    </p>
                   </div>
                 </div>
 
                 <span className="w-6 h-6 rounded-full bg-[#DBEAFE] text-[#2563EB] font-black text-xs flex items-center justify-center shrink-0">
-                  1
+                  {pendingCount}
                 </span>
               </div>
 
@@ -855,12 +899,16 @@ export default function AdminDashboardPage() {
                   </div>
                   <div>
                     <h4 className="font-bold text-xs text-[#171B35]">Maintenance / Servicing</h4>
-                    <p className="text-[11px] text-[#737995] mt-0.5">All resources are operational.</p>
+                    <p className="text-[11px] text-[#737995] mt-0.5">
+                      {maintenanceCount === 0
+                        ? 'All resources are operational.'
+                        : `${maintenanceCount} resource(s) flagged for maintenance.`}
+                    </p>
                   </div>
                 </div>
 
                 <span className="w-6 h-6 rounded-full bg-[#F3E8FF] text-[#6338E8] font-black text-xs flex items-center justify-center shrink-0">
-                  0
+                  {maintenanceCount}
                 </span>
               </div>
             </div>
@@ -895,7 +943,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <span className="px-2.5 py-1 bg-slate-100 text-[#171B35] font-black text-xs rounded-xl shrink-0">
-              2 Total Records
+              {totalStatusRecords} Total Records
             </span>
           </div>
 
@@ -903,44 +951,49 @@ export default function AdminDashboardPage() {
             {/* SVG Donut Chart */}
             <div className="flex items-center justify-center relative">
               <svg className="w-44 h-44 -rotate-90" viewBox="0 0 100 100">
-                {/* Background Ring */}
                 <circle cx="50" cy="50" r="38" fill="none" stroke="#F1F5F9" strokeWidth="14" />
-                {/* Approved Arc (50% = 119.38 stroke-dasharray) */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="38"
-                  fill="none"
-                  stroke="#10B981"
-                  strokeWidth="14"
-                  strokeDasharray="119.38 238.76"
-                  strokeDashoffset="0"
-                  className="transition-all duration-700"
-                />
-                {/* Pending Arc (50%) */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="38"
-                  fill="none"
-                  stroke="#F59E0B"
-                  strokeWidth="14"
-                  strokeDasharray="119.38 238.76"
-                  strokeDashoffset="-119.38"
-                  className="transition-all duration-700"
-                />
+                {totalStatusRecords > 0 && (() => {
+                  const circ = 2 * Math.PI * 38;
+                  const segments = [
+                    { count: approvedList.length, color: '#10B981' },
+                    { count: pendingList.length, color: '#F59E0B' },
+                    { count: completedCount, color: '#3B82F6' },
+                    { count: cancelledCount, color: '#94A3B8' },
+                    { count: rejectedCount, color: '#EF4444' },
+                  ];
+                  let offset = 0;
+                  return segments.map((seg, i) => {
+                    if (seg.count === 0) return null;
+                    const len = (seg.count / totalStatusRecords) * circ;
+                    const currOffset = -offset;
+                    offset += len;
+                    return (
+                      <circle
+                        key={i}
+                        cx="50"
+                        cy="50"
+                        r="38"
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth="14"
+                        strokeDasharray={`${len} ${circ - len}`}
+                        strokeDashoffset={currOffset}
+                        className="transition-all duration-700"
+                      />
+                    );
+                  });
+                })()}
               </svg>
 
               {/* Center Metric Text */}
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-3xl font-black text-[#171B35]">2</span>
+                <span className="text-3xl font-black text-[#171B35]">{totalStatusRecords}</span>
                 <span className="text-[11px] font-bold text-[#737995]">Bookings</span>
               </div>
             </div>
 
             {/* Status Breakdown List */}
             <div className="space-y-2">
-              {/* Approved */}
               <div className="p-2.5 rounded-xl bg-[#DCFCE7]/40 border border-[#DCFCE7] flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-5 h-5 rounded-full bg-[#10B981] text-white flex items-center justify-center shrink-0">
@@ -951,14 +1004,13 @@ export default function AdminDashboardPage() {
                   <span className="font-bold text-[#171B35]">Approved</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">1</span>
+                  <span className="font-black text-[#171B35]">{approvedList.length}</span>
                   <span className="px-2 py-0.5 rounded-md bg-[#DCFCE7] text-[#16A34A] font-black text-[10px]">
-                    50%
+                    {pct(approvedList.length)}%
                   </span>
                 </div>
               </div>
 
-              {/* Pending Review */}
               <div className="p-2.5 rounded-xl bg-[#FEF3C7]/40 border border-[#FEF3C7] flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-5 h-5 rounded-full bg-[#F59E0B] text-white flex items-center justify-center shrink-0">
@@ -970,14 +1022,13 @@ export default function AdminDashboardPage() {
                   <span className="font-bold text-[#171B35]">Pending Review</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">1</span>
+                  <span className="font-black text-[#171B35]">{pendingList.length}</span>
                   <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#B45309] font-black text-[10px]">
-                    50%
+                    {pct(pendingList.length)}%
                   </span>
                 </div>
               </div>
 
-              {/* Completed */}
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-5 h-5 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
@@ -988,14 +1039,13 @@ export default function AdminDashboardPage() {
                   <span className="font-bold text-[#171B35]">Completed</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">0</span>
+                  <span className="font-black text-[#171B35]">{completedCount}</span>
                   <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] text-[#2563EB] font-black text-[10px]">
-                    0%
+                    {pct(completedCount)}%
                   </span>
                 </div>
               </div>
 
-              {/* Cancelled */}
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-5 h-5 rounded-full bg-[#94A3B8] text-white flex items-center justify-center shrink-0">
@@ -1006,14 +1056,13 @@ export default function AdminDashboardPage() {
                   <span className="font-bold text-[#171B35]">Cancelled</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">0</span>
+                  <span className="font-black text-[#171B35]">{cancelledCount}</span>
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#737995] font-black text-[10px]">
-                    0%
+                    {pct(cancelledCount)}%
                   </span>
                 </div>
               </div>
 
-              {/* Rejected */}
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-5 h-5 rounded-full bg-[#EF4444] text-white flex items-center justify-center shrink-0">
@@ -1025,9 +1074,9 @@ export default function AdminDashboardPage() {
                   <span className="font-bold text-[#171B35]">Rejected</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">0</span>
+                  <span className="font-black text-[#171B35]">{rejectedCount}</span>
                   <span className="px-2 py-0.5 rounded-md bg-[#FEE2E2] text-[#EF4444] font-black text-[10px]">
-                    0%
+                    {pct(rejectedCount)}%
                   </span>
                 </div>
               </div>
@@ -1064,43 +1113,53 @@ export default function AdminDashboardPage() {
 
             {/* Equipment Rank Rows */}
             <div className="space-y-3 pt-2">
-              {topBookedEquipment.map((item) => (
-                <div key={item.rank} className="flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className="w-4 font-black text-xs text-[#2563EB] text-center shrink-0">
-                      {item.rank}
-                    </span>
-
-                    <div className="w-10 h-8 rounded-lg bg-slate-100 border border-slate-200 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="max-h-full max-w-full object-contain"
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-[#171B35] truncate">{item.name}</span>
-                        <span className="text-[10px] text-[#737995] truncate">{item.category}</span>
-                      </div>
-
-                      {/* Progress Bar */}
-                      <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1">
-                        <div
-                          className="h-full rounded-full bg-[#2563EB] transition-all duration-300"
-                          style={{ width: `${item.percent}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <span className="px-2.5 py-0.5 rounded-xl bg-[#EFF6FF] text-[#2563EB] font-black text-xs shrink-0 border border-[#DBEAFE]">
-                    {item.units} Units
-                  </span>
+              {topBookedEquipment.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#737995]">
+                  No equipment bookings recorded yet.
                 </div>
-              ))}
+              ) : (
+                topBookedEquipment.map((item) => (
+                  <div key={item.rank} className="flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="w-4 font-black text-xs text-[#2563EB] text-center shrink-0">
+                        {item.rank}
+                      </span>
+
+                      <div className="w-10 h-8 rounded-lg bg-slate-100 border border-slate-200 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                        {item.image ? (
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        ) : (
+                          <svg className="w-4 h-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                          </svg>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-[#171B35] truncate">{item.name}</span>
+                          <span className="text-[10px] text-[#737995] truncate">{item.category}</span>
+                        </div>
+
+                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1">
+                          <div
+                            className="h-full rounded-full bg-[#2563EB] transition-all duration-300"
+                            style={{ width: `${item.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <span className="px-2.5 py-0.5 rounded-xl bg-[#EFF6FF] text-[#2563EB] font-black text-xs shrink-0 border border-[#DBEAFE]">
+                      {item.units} Units
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -1113,7 +1172,7 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Row 4: Pending Approvals Queue + Live Activity Audit (Image 3) */}
+      {/* Row 4: Pending Approvals Queue + Live Activity Audit */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Pending Approvals Queue */}
         <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
@@ -1133,129 +1192,70 @@ export default function AdminDashboardPage() {
               </div>
 
               <Link href="/admin/bookings" className="text-xs font-bold text-[#6338E8] hover:underline flex items-center gap-1 shrink-0">
-                <span>View all (2)</span>
+                <span>View all ({pendingList.length})</span>
                 <span>&rarr;</span>
               </Link>
             </div>
 
-            {/* Pending Reservation Card */}
-            <div className="p-4 rounded-2xl border border-[#E7E8F1] bg-white space-y-3.5 mt-2 shadow-2xs">
-              {/* Top Row: Badges */}
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-lg bg-[#EFF6FF] text-[#2563EB] font-bold text-xs border border-[#BFDBFE]">
-                    RHB-2026-08102
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] font-bold text-xs inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
-                    <span>Pending</span>
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5 text-xs text-[#737995] font-semibold">
-                  <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                    <circle cx="12" cy="13" r="4" />
-                  </svg>
-                  <span>Cameras</span>
-                </div>
+            {pendingList.length === 0 ? (
+              <div className="py-12 text-center text-xs text-[#737995]">
+                All caught up! No pending booking requests awaiting review.
               </div>
-
-              {/* Resource Thumbnail & Name + Action Buttons */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-11 rounded-xl bg-slate-100 border border-slate-200 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=400&q=80"
-                      alt="Sony Cinema FX3"
-                      className="max-h-full max-w-full object-contain"
-                    />
+            ) : (
+              pendingList.slice(0, 2).map((pb) => (
+                <div key={pb.id} className="p-4 rounded-2xl border border-[#E7E8F1] bg-white space-y-3.5 mt-3 shadow-2xs">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-lg bg-[#EFF6FF] text-[#2563EB] font-bold text-xs border border-[#BFDBFE]">
+                        {pb.bookingReference}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] font-bold text-xs inline-flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
+                        <span>Pending</span>
+                      </span>
+                    </div>
+                    <span className="text-xs text-[#737995] font-semibold">{pb.category}</span>
                   </div>
-                  <div>
-                    <h4 className="font-extrabold text-[#171B35] text-sm leading-tight">
-                      Sony Cinema FX3 Kit
-                    </h4>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <div className="min-w-0">
+                      <h4 className="font-extrabold text-[#171B35] text-sm leading-tight truncate">
+                        {pb.resourceName}
+                      </h4>
+                      <p className="text-xs text-[#737995] mt-0.5">
+                        {pb.userName} ({pb.userEmail}) &bull; {pb.date} ({pb.startTime} - {pb.endTime}) &bull; Qty: {pb.quantity}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleApprove(pb.id)}
+                        className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      >
+                        <span>Approve</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDecline(pb.id)}
+                        className="px-3.5 py-2 border border-[#FCA5A5] text-[#EF4444] hover:bg-rose-50 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>Decline</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E7E8F1] text-xs italic text-[#171B35]">
+                    &quot;{pb.purpose}&quot;
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleApprove('6aff1e5f15e2caa87fd96ec3')}
-                    className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    <span>Approve</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDecline('6aff1e5f15e2caa87fd96ec3')}
-                    className="px-3.5 py-2 border border-[#FCA5A5] text-[#EF4444] hover:bg-rose-50 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                      <line x1="18" y1="6" x2="6" y2="18" />
-                      <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                    <span>Decline</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Student Metadata Row */}
-              <div className="flex items-center gap-3 text-xs text-[#737995] pt-1 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#6338E8] font-black text-[10px] flex items-center justify-center shrink-0">
-                    R
-                  </div>
-                  <span className="font-bold text-[#171B35]">rohit</span>
-                  <span className="text-[11px] text-[#737995]">rohit@gmail.com</span>
-                </div>
-
-                <span className="text-slate-300">|</span>
-
-                <div className="flex items-center gap-1 font-semibold text-[#171B35]">
-                  <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
-                  </svg>
-                  <span>21 Nov, 2026</span>
-                </div>
-
-                <span className="text-slate-300">|</span>
-
-                <div className="flex items-center gap-1 text-[#737995]">
-                  <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
-                  <span>02:00 PM &ndash; 05:00 PM</span>
-                </div>
-
-                <span className="text-slate-300">|</span>
-
-                <div className="flex items-center gap-1 text-[#171B35] font-bold">
-                  <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                  </svg>
-                  <span>Qty: 1</span>
-                </div>
-              </div>
-
-              {/* Purpose Quote Box */}
-              <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E7E8F1] text-xs italic text-[#171B35]">
-                &quot;Campus Documentary Film Assignment&quot;
-              </div>
-            </div>
+              ))
+            )}
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
-            <span>1 reservation awaiting authorization</span>
+            <span>{pendingList.length} reservation(s) awaiting authorization</span>
             <Link href="/admin/bookings" className="text-[#6338E8] font-bold hover:underline">
               Open Authorizations Queue &rarr;
             </Link>
@@ -1284,69 +1284,43 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* Timeline Stream */}
-            <div className="relative pl-6 pt-3 space-y-6 before:absolute before:left-2.5 before:top-5 before:bottom-3 before:w-0.5 before:bg-slate-200">
-              {/* Event 1: Approved */}
-              <div className="relative">
-                <div className="absolute -left-6 top-0.5 w-5 h-5 rounded-full bg-[#10B981] text-white flex items-center justify-center shadow-xs">
-                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-[#DCFCE7] text-[#16A34A] font-bold text-[10px]">
-                        Approved
-                      </span>
-                      <h4 className="font-bold text-xs text-[#171B35]">
-                        Reservation Approved &amp; Cleared
-                      </h4>
-                    </div>
-                    <span className="text-[10px] text-[#737995] font-medium">
-                      20 Nov, 2026 10:32 AM
-                    </span>
-                  </div>
-
-                  <p className="text-[11px] text-[#737995]">
-                    rohit &bull; Apple MacBook Pro 16&quot; (1 unit)
-                  </p>
-                </div>
+            {bookings.length === 0 ? (
+              <div className="py-12 text-center text-xs text-[#737995]">
+                No campus reservation activity logged yet.
               </div>
-
-              {/* Event 2: New Request */}
-              <div className="relative">
-                <div className="absolute -left-6 top-0.5 w-5 h-5 rounded-full bg-[#6338E8] text-white flex items-center justify-center shadow-xs">
-                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14 2 14 8 20 8" />
-                    <line x1="12" y1="18" x2="12" y2="12" />
-                    <line x1="9" y1="15" x2="15" y2="15" />
-                  </svg>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-[#EDE9FE] text-[#6338E8] font-bold text-[10px]">
-                        New Request
-                      </span>
-                      <h4 className="font-bold text-xs text-[#171B35]">
-                        Booking Request Received
-                      </h4>
+            ) : (
+              <div className="relative pl-6 pt-3 space-y-5 before:absolute before:left-2.5 before:top-5 before:bottom-3 before:w-0.5 before:bg-slate-200">
+                {bookings.slice(0, 4).map((ev) => (
+                  <div key={ev.id} className="relative">
+                    <div
+                      className={`absolute -left-6 top-0.5 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-xs ${
+                        ev.status === 'Approved'
+                          ? 'bg-[#10B981]'
+                          : ev.status === 'Rejected'
+                          ? 'bg-[#EF4444]'
+                          : 'bg-[#6338E8]'
+                      }`}
+                    >
+                      <span className="w-2 h-2 rounded-full bg-white" />
                     </div>
-                    <span className="text-[10px] text-[#737995] font-medium">
-                      21 Nov, 2026 09:14 AM
-                    </span>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#171B35] font-bold text-[10px]">
+                            {ev.status}
+                          </span>
+                          <h4 className="font-bold text-xs text-[#171B35]">{ev.bookingReference}</h4>
+                        </div>
+                        <span className="text-[10px] text-[#737995] font-medium">{ev.date}</span>
+                      </div>
+                      <p className="text-[11px] text-[#737995]">
+                        {ev.userName} &bull; {ev.resourceName} ({ev.quantity} unit(s))
+                      </p>
+                    </div>
                   </div>
-
-                  <p className="text-[11px] text-[#737995]">
-                    rohit &bull; Sony Cinema FX3 Kit (1 unit)
-                  </p>
-                </div>
+                ))}
               </div>
-            </div>
+            )}
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">

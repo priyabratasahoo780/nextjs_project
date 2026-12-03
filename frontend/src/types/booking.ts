@@ -67,3 +67,19 @@ export interface AvailabilityResult {
   maxConcurrentBooked: number;
   reason?: string;
 }
+
+export interface AlternativeSlotSuggestion {
+  date: string;
+  startTime: string;
+  endTime: string;
+  remainingQuantity: number;
+  isSameDate: boolean;
+}
+
+export interface SchedulingConflictInfo {
+  hasOverlap: boolean;
+  exceedsCapacity: boolean;
+  peakConcurrentDemand: number;
+  totalCapacity: number;
+  conflictingBookings: Booking[];
+}

@@ -14,37 +14,11 @@ import {
 } from '@/components/ui/icons';
 import { authStore } from '@/store/auth-store';
 import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
-import { fetchBookingsFromApi } from '@/store/booking-store';
+import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
+import { issueReturnStore } from '@/store/issue-return-store';
 import { User } from '@/types/user';
 import { Resource } from '@/types/resource';
-
-interface CampusOption {
-  name: string;
-  code: string;
-  location: string;
-  status: string;
-}
-
-const AVAILABLE_CAMPUSES: CampusOption[] = [
-  {
-    name: 'Swaminarayan University',
-    code: 'UNI-SWAMINARAYAN-9189',
-    location: 'Main Campus, Gujarat',
-    status: 'Verified',
-  },
-  {
-    name: 'Swarnim Startup & Innovation University',
-    code: 'UNI-SWARNIM-2026',
-    location: 'Technology & Design Campus',
-    status: 'Active',
-  },
-  {
-    name: 'Metropolitan University',
-    code: 'UNI-METRO-2026',
-    location: 'Central Campus',
-    status: 'Affiliated',
-  },
-];
+import { isDemoAccount } from '@/lib/utils';
 
 interface NotificationItem {
   id: string;
@@ -55,6 +29,27 @@ interface NotificationItem {
   link: string;
   type: 'approval' | 'pending' | 'info';
 }
+
+const DEMO_HEADER_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-1',
+    title: 'Reservation Approved',
+    message: 'Apple MacBook Pro 16" (RHB-2026-08101) is approved and ready for pickup at IT Lab, Block A.',
+    time: '10m ago',
+    read: false,
+    link: '/bookings',
+    type: 'approval',
+  },
+  {
+    id: 'notif-2',
+    title: 'Booking Under Review',
+    message: 'Sony Cinema FX3 Kit request (RHB-2026-08102) submitted for faculty verification.',
+    time: '2h ago',
+    read: false,
+    link: '/bookings',
+    type: 'pending',
+  },
+];
 
 export default function UserLayout({
   children,
@@ -76,36 +71,11 @@ export default function UserLayout({
   // Resources for live search suggestions
   const [allResources, setAllResources] = useState<Resource[]>(() => resourceStore.getAll());
 
-  // Interactive Notifications state
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: 'notif-1',
-      title: 'Reservation Approved',
-      message: 'Apple MacBook Pro 16" (RHB-2026-08101) is approved and ready for pickup at IT Lab, Block A.',
-      time: '10m ago',
-      read: false,
-      link: '/bookings',
-      type: 'approval',
-    },
-    {
-      id: 'notif-2',
-      title: 'Booking Under Review',
-      message: 'Sony Cinema FX3 Kit request (RHB-2026-08102) submitted for faculty verification.',
-      time: '2h ago',
-      read: false,
-      link: '/bookings',
-      type: 'pending',
-    },
-    {
-      id: 'notif-3',
-      title: 'Campus Inventory Alert',
-      message: '8 verified hardware & media kits are actively available at Swaminarayan University.',
-      time: '1d ago',
-      read: false,
-      link: '/resources',
-      type: 'info',
-    },
-  ]);
+  // Interactive Notifications state (only seeded for demo accounts)
+  const [readIds, setReadIds] = useState<string[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    isDemoAccount(authStore.getState().user?.email) ? DEMO_HEADER_NOTIFICATIONS : []
+  );
 
   // Click outside listener refs
   const campusRef = useRef<HTMLDivElement>(null);
@@ -115,11 +85,48 @@ export default function UserLayout({
 
   useEffect(() => {
     setCurrentUser(authStore.getState().user);
+    fetchResourcesFromApi();
+    fetchBookingsFromApi();
+
+    const syncNotifications = (user: User | null) => {
+      if (isDemoAccount(user?.email)) {
+        setNotifications(DEMO_HEADER_NOTIFICATIONS);
+      } else {
+        const realBookings = bookingStore.getAll().slice(0, 5);
+        const derived: NotificationItem[] = realBookings.map((b) => ({
+          id: `bk-${b.id}`,
+          title:
+            b.status === 'Approved'
+              ? 'Reservation Approved'
+              : b.status === 'Rejected'
+              ? 'Reservation Declined'
+              : b.status === 'Completed'
+              ? 'Equipment Returned'
+              : 'Booking Submitted',
+          message: `${b.resourceName} (${b.bookingReference}) — ${b.date}, ${b.startTime}-${b.endTime}`,
+          time: b.date,
+          read: readIds.includes(`bk-${b.id}`),
+          link: `/bookings/${b.id}`,
+          type: b.status === 'Approved' ? 'approval' : b.status === 'Pending' ? 'pending' : 'info',
+        }));
+        setNotifications(derived);
+      }
+    };
+
+    syncNotifications(authStore.getState().user);
+
     const unsub = authStore.subscribe((state) => {
       setCurrentUser(state.user);
+      syncNotifications(state.user);
     });
-    return () => unsub();
-  }, []);
+    const unsubB = bookingStore.subscribe(() => {
+      syncNotifications(authStore.getState().user);
+    });
+    return () => {
+      unsub();
+      unsubB();
+    };
+  }, [readIds]);
 
   useEffect(() => {
     const unsubRes = resourceStore.subscribe((state) => {
@@ -159,6 +166,9 @@ export default function UserLayout({
 
   const handleLogout = () => {
     authStore.logout();
+    resourceStore.resetForSession(null);
+    bookingStore.resetForSession();
+    issueReturnStore.resetForSession();
     router.push('/login');
   };
 
@@ -172,23 +182,13 @@ export default function UserLayout({
     }
   };
 
-  const handleSelectCampus = (campus: CampusOption) => {
-    if (currentUser) {
-      authStore.updateUserProfile({
-        universityName: campus.name,
-        universityCode: campus.code,
-      });
-    }
-    setCampusDropdownOpen(false);
-    fetchResourcesFromApi();
-    fetchBookingsFromApi();
-  };
-
   const markAllNotificationsRead = () => {
+    setReadIds(notifications.map((n) => n.id));
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
   const handleNotificationClick = (item: NotificationItem) => {
+    setReadIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
     setNotifications((prev) =>
       prev.map((n) => (n.id === item.id ? { ...n, read: true } : n))
     );
@@ -221,7 +221,8 @@ export default function UserLayout({
     { label: 'Profile', href: '/profile', icon: UserIcon },
   ];
 
-  const currentUniversityName = currentUser?.universityName || 'Swaminarayan University';
+  const currentUniversityName = currentUser?.universityName || 'My University';
+  const currentUniversityCode = currentUser?.universityCode || '';
 
   return (
     <div className="min-h-screen bg-[#F5F6FC] flex font-sans antialiased text-[#171B35] relative">
@@ -340,18 +341,14 @@ export default function UserLayout({
             title="Click to view & edit Profile"
           >
             <div className="h-9 w-9 rounded-full bg-[#6338E8] text-white flex items-center justify-center text-xs font-black shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-              {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'R'}
+              {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'S'}
             </div>
             <div className="text-xs min-w-0 flex-1">
               <p className="text-white font-extrabold truncate leading-tight group-hover:text-[#A5B4FC] transition-colors">
-                {currentUser?.name
-                  ? currentUser.name.toLowerCase() === 'rohit'
-                    ? 'Rohit Kumar'
-                    : currentUser.name
-                  : 'Rohit Kumar'}
+                {currentUser?.name || 'Student Member'}
               </p>
               <p className="text-[#8B93B0] text-[11px] truncate mt-0.5">
-                {currentUser?.email || 'rohit@gmail.com'}
+                {currentUser?.email || 'Not signed in'}
               </p>
             </div>
             <span className="text-slate-400 group-hover:text-white transition-all text-xs font-bold">
@@ -498,75 +495,46 @@ export default function UserLayout({
 
           {/* Right: Campus Dropdown, Notification Bell, + Book, Profile Avatar, Sign Out */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-            {/* 1. Campus Badge Dropdown Pill (Pure SVG icons, No Emojis) */}
+            {/* 1. Locked Registered University Badge (Shows ONLY the student's registered university) */}
             <div ref={campusRef} className="relative">
               <button
                 type="button"
                 onClick={() => setCampusDropdownOpen(!campusDropdownOpen)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F5F6FC] hover:bg-[#EEF0FA] border border-[#E7E8F1] hover:border-[#6338E8]/40 text-[#171B35] rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer"
-                title="Change Campus / Affiliation"
+                className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F5F6FC] hover:bg-[#EEF0FA] border border-[#E7E8F1] text-[#171B35] rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer"
+                title="Registered University"
               >
-                <svg className="w-4 h-4 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <svg className="w-4 h-4 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
-                <span className="max-w-[140px] sm:max-w-[200px] truncate">{currentUniversityName}</span>
-                <svg className={`w-3.5 h-3.5 text-[#737995] transition-transform duration-200 ${campusDropdownOpen ? 'rotate-180 text-[#6338E8]' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-                </svg>
+                <span className="max-w-[140px] sm:max-w-[220px] truncate">{currentUniversityName}</span>
               </button>
 
-              {/* Campus Dropdown Popover */}
               {campusDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-in fade-in">
+                <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-in fade-in">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 font-bold text-[#171B35]">
-                    <span>Campus Affiliations</span>
+                    <span>Registered University</span>
                     <span className="text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                      Active
+                      Verified
                     </span>
                   </div>
-
-                  <div className="py-2 space-y-1.5">
-                    {AVAILABLE_CAMPUSES.map((campus) => {
-                      const isSelected = currentUniversityName.toLowerCase().includes(campus.name.toLowerCase().slice(0, 10));
-                      return (
-                        <div
-                          key={campus.code}
-                          onClick={() => handleSelectCampus(campus)}
-                          className={`p-2.5 rounded-xl transition flex items-center justify-between gap-3 cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#EDE9FE] border border-[#6338E8]/30'
-                              : 'hover:bg-[#F5F6FC] border border-transparent'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                              isSelected ? 'bg-[#6338E8] text-white' : 'bg-slate-100 text-slate-600'
-                            }`}>
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                              </svg>
-                            </div>
-                            <div className="min-w-0">
-                              <p className={`font-bold truncate ${isSelected ? 'text-[#6338E8]' : 'text-[#171B35]'}`}>
-                                {campus.name}
-                              </p>
-                              <p className="text-[11px] text-[#737995] truncate">{campus.location}</p>
-                            </div>
-                          </div>
-
-                          {isSelected && (
-                            <svg className="w-4 h-4 text-[#6338E8] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                          )}
-                        </div>
-                      );
-                    })}
+                  <div className="py-2.5">
+                    <div className="p-2.5 rounded-xl bg-[#EDE9FE] border border-[#6338E8]/30 flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-[#6338E8] text-white flex items-center justify-center shrink-0">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#6338E8] truncate">{currentUniversityName}</p>
+                        {currentUniversityCode && (
+                          <p className="text-[11px] font-mono text-[#737995] truncate">ID: {currentUniversityCode}</p>
+                        )}
+                      </div>
+                    </div>
                   </div>
-
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#737995]">
-                    <span>Current Code: <code className="font-mono text-[#171B35] font-bold">{currentUser?.universityCode || 'UNI-SWAMINARAYAN-9189'}</code></span>
-                  </div>
+                  <p className="text-[11px] text-[#737995] pt-1.5 border-t border-slate-100">
+                    Your account only displays resources from your registered institution.
+                  </p>
                 </div>
               )}
             </div>
@@ -610,25 +578,32 @@ export default function UserLayout({
                   </div>
 
                   <div className="py-2 space-y-2 max-h-72 overflow-y-auto">
-                    {notifications.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => handleNotificationClick(item)}
-                        className={`p-2.5 rounded-xl transition cursor-pointer border ${
-                          item.read
-                            ? 'bg-white hover:bg-[#F5F6FC] border-slate-100'
-                            : 'bg-[#F5F6FC] hover:bg-[#EDE9FE]/50 border-[#E7E8F1]'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className={`font-bold ${item.read ? 'text-[#171B35]' : 'text-[#6338E8]'}`}>
-                            {item.title}
-                          </p>
-                          <span className="text-[10px] text-[#737995] shrink-0 font-medium">{item.time}</span>
-                        </div>
-                        <p className="text-[11px] text-[#737995] mt-1 leading-snug">{item.message}</p>
+                    {notifications.length === 0 ? (
+                      <div className="py-6 text-center text-[#737995]">
+                        <p className="font-bold text-[#171B35]">No notifications yet</p>
+                        <p className="text-[11px] mt-0.5">Booking approvals and updates will appear here.</p>
                       </div>
-                    ))}
+                    ) : (
+                      notifications.map((item) => (
+                        <div
+                          key={item.id}
+                          onClick={() => handleNotificationClick(item)}
+                          className={`p-2.5 rounded-xl transition cursor-pointer border ${
+                            item.read
+                              ? 'bg-white hover:bg-[#F5F6FC] border-slate-100'
+                              : 'bg-[#F5F6FC] hover:bg-[#EDE9FE]/50 border-[#E7E8F1]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className={`font-bold ${item.read ? 'text-[#171B35]' : 'text-[#6338E8]'}`}>
+                              {item.title}
+                            </p>
+                            <span className="text-[10px] text-[#737995] shrink-0 font-medium">{item.time}</span>
+                          </div>
+                          <p className="text-[11px] text-[#737995] mt-1 leading-snug">{item.message}</p>
+                        </div>
+                      ))
+                    )}
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 text-center">
@@ -662,7 +637,7 @@ export default function UserLayout({
                 title="Account Menu"
               >
                 <div className="h-8 w-8 rounded-full bg-[#6338E8]/10 text-[#6338E8] flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs border border-[#6338E8]/20">
-                  {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'R'}
+                  {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'S'}
                 </div>
               </button>
 
@@ -671,14 +646,14 @@ export default function UserLayout({
                 <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-in fade-in">
                   <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
                     <div className="h-10 w-10 rounded-full bg-[#6338E8] text-white flex items-center justify-center font-bold text-sm shrink-0">
-                      {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'R'}
+                      {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'S'}
                     </div>
                     <div className="min-w-0">
                       <p className="font-extrabold text-[#171B35] truncate leading-tight">
-                        {currentUser?.name || 'Rohit Kumar'}
+                        {currentUser?.name || 'Student Member'}
                       </p>
                       <p className="text-[11px] text-[#737995] truncate mt-0.5">
-                        {currentUser?.email || 'rohit@gmail.com'}
+                        {currentUser?.email || ''}
                       </p>
                       <span className="inline-block mt-1 px-2 py-0.5 bg-[#EDE9FE] text-[#6338E8] text-[10px] font-bold rounded-md">
                         {currentUser?.role || 'Student'}

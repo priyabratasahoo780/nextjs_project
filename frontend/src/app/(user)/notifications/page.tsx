@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import { authStore } from '@/store/auth-store';
+import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
+import { isDemoAccount } from '@/lib/utils';
 
 interface NotificationItem {
   id: string;
@@ -117,7 +120,60 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 ];
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    isDemoAccount(authStore.getState().user?.email) ? INITIAL_NOTIFICATIONS : []
+  );
+
+  useEffect(() => {
+    fetchBookingsFromApi();
+
+    const syncRealNotifications = () => {
+      const user = authStore.getState().user;
+      if (isDemoAccount(user?.email)) {
+        setNotifications(INITIAL_NOTIFICATIONS);
+        return;
+      }
+
+      const myBookings = bookingStore.getAll().filter(
+        (b) => !user || b.userId === user.id || b.userEmail?.toLowerCase() === user.email?.toLowerCase()
+      );
+
+      const derived: NotificationItem[] = myBookings.map((b) => ({
+        id: `notif-bk-${b.id}`,
+        type: b.status === 'Approved' ? 'approval' : 'status',
+        title:
+          b.status === 'Approved'
+            ? `Reservation Approved: ${b.resourceName}`
+            : b.status === 'Rejected'
+            ? `Reservation Declined: ${b.resourceName}`
+            : b.status === 'Completed'
+            ? `Equipment Returned: ${b.resourceName}`
+            : b.status === 'Cancelled'
+            ? `Reservation Cancelled: ${b.resourceName}`
+            : `Reservation Submitted: ${b.resourceName}`,
+        message: `${b.resourceName} (${b.bookingReference}) scheduled for ${b.date} (${b.startTime} - ${b.endTime}).${
+          b.adminNotes ? ` Note: ${b.adminNotes}` : ''
+        }`,
+        reference: b.bookingReference,
+        resourceName: b.resourceName,
+        timestamp: b.updatedAt ? b.updatedAt.split('T')[0] : b.date,
+        read: false,
+        priority: b.status === 'Approved' || b.status === 'Rejected' ? 'high' : 'normal',
+        actionUrl: `/bookings/${b.id}`,
+        actionLabel: 'View Booking Details',
+      }));
+
+      setNotifications(derived);
+    };
+
+    syncRealNotifications();
+    const unsubA = authStore.subscribe(syncRealNotifications);
+    const unsubB = bookingStore.subscribe(syncRealNotifications);
+    return () => {
+      unsubA();
+      unsubB();
+    };
+  }, []);
   const [filterTab, setFilterTab] = useState<'all' | 'unread' | 'reservations' | 'reminders' | 'announcements'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');

@@ -9,6 +9,7 @@ import { Resource, ResourceCategory } from '@/types/resource';
 import { RESOURCE_CATEGORIES, BOOKING_STATUSES } from '@/lib/constants';
 import BookingStatusBadge from '@/components/bookings/booking-status';
 import { CalendarIcon, ClockIcon, MapPinIcon } from '@/components/ui/icons';
+import { getTodayIsoDate } from '@/lib/utils';
 
 export default function AdminCalendarPage() {
   const [bookings, setBookings] = useState<Booking[]>(() => bookingStore.getAll());
@@ -16,7 +17,7 @@ export default function AdminCalendarPage() {
 
   // Views: Monthly, Weekly, Daily
   const [calendarView, setCalendarView] = useState<'month' | 'week' | 'day'>('month');
-  const [selectedDate, setSelectedDate] = useState('2026-11-20');
+  const [selectedDate, setSelectedDate] = useState(() => getTodayIsoDate());
 
   // Filters
   const [selectedCategory, setSelectedCategory] = useState<ResourceCategory | 'All'>('All');
@@ -36,9 +37,9 @@ export default function AdminCalendarPage() {
   }, []);
 
   const handlePrev = () => {
-    const d = new Date(selectedDate);
+    const d = new Date(`${selectedDate}T00:00:00`);
     if (calendarView === 'month') {
-      d.setDate(d.getDate() - 30);
+      d.setMonth(d.getMonth() - 1);
     } else if (calendarView === 'week') {
       d.setDate(d.getDate() - 7);
     } else {
@@ -48,9 +49,9 @@ export default function AdminCalendarPage() {
   };
 
   const handleNext = () => {
-    const d = new Date(selectedDate);
+    const d = new Date(`${selectedDate}T00:00:00`);
     if (calendarView === 'month') {
-      d.setDate(d.getDate() + 30);
+      d.setMonth(d.getMonth() + 1);
     } else if (calendarView === 'week') {
       d.setDate(d.getDate() + 7);
     } else {
@@ -60,7 +61,7 @@ export default function AdminCalendarPage() {
   };
 
   const handleToday = () => {
-    setSelectedDate(new Date().toISOString().split('T')[0]);
+    setSelectedDate(getTodayIsoDate());
   };
 
   // Filter Bookings
@@ -71,11 +72,25 @@ export default function AdminCalendarPage() {
     return matchesCat && matchesRes && matchesStat;
   });
 
-  const daysInNov = Array.from({ length: 30 }, (_, i) => {
+  // Dynamic calendar month days for whatever month/year selectedDate is in
+  const selectedDateObj = new Date(`${selectedDate}T00:00:00`);
+  const activeYear = !isNaN(selectedDateObj.getTime()) ? selectedDateObj.getFullYear() : new Date().getFullYear();
+  const activeMonth = !isNaN(selectedDateObj.getTime()) ? selectedDateObj.getMonth() : new Date().getMonth();
+  const activeMonthLabel = new Date(activeYear, activeMonth, 1).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+  const firstDayOfWeek = new Date(activeYear, activeMonth, 1).getDay();
+  const totalDaysInMonth = new Date(activeYear, activeMonth + 1, 0).getDate();
+
+  const daysInActiveMonth = Array.from({ length: totalDaysInMonth }, (_, i) => {
     const dayNum = i + 1;
-    const dateStr = `2026-11-${String(dayNum).padStart(2, '0')}`;
+    const dateStr = `${activeYear}-${String(activeMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
     const dayEvents = filteredBookings.filter((b) => b.date === dateStr);
-    return { dayNum, dateStr, events: dayEvents };
+    const hasConflict = dayEvents.some(
+      (ev) => (ev.status === 'Pending' || ev.status === 'Approved') && bookingStore.getSchedulingConflicts(ev).exceedsCapacity
+    );
+    return { dayNum, dateStr, events: dayEvents, hasConflict };
   });
 
   const getWeekDates = () => {
@@ -265,6 +280,13 @@ export default function AdminCalendarPage() {
       {/* VIEW 1: MONTH VIEW */}
       {calendarView === 'month' && (
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs p-6 space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <h2 className="text-base font-extrabold text-[#171B35]">{activeMonthLabel}</h2>
+            <span className="text-xs font-semibold text-[#737995]">
+              {daysInActiveMonth.reduce((acc, d) => acc + d.events.length, 0)} booking(s) this month
+            </span>
+          </div>
+
           <div className="grid grid-cols-7 gap-1 text-center font-bold text-xs text-slate-400 uppercase tracking-wider mb-2">
             <span>Sun</span>
             <span>Mon</span>
@@ -276,7 +298,11 @@ export default function AdminCalendarPage() {
           </div>
 
           <div className="grid grid-cols-7 gap-2">
-            {daysInNov.map((d) => {
+            {Array.from({ length: firstDayOfWeek }).map((_, emptyIdx) => (
+              <div key={`empty-${emptyIdx}`} className="min-h-28 p-2 rounded-2xl bg-slate-50/40 border border-dashed border-slate-100" />
+            ))}
+
+            {daysInActiveMonth.map((d) => {
               const isSelected = selectedDate === d.dateStr;
 
               return (
@@ -284,7 +310,9 @@ export default function AdminCalendarPage() {
                   key={d.dateStr}
                   onClick={() => setSelectedDate(d.dateStr)}
                   className={`min-h-28 p-2 rounded-2xl border text-left flex flex-col justify-between transition cursor-pointer ${
-                    isSelected
+                    d.hasConflict
+                      ? 'border-rose-300 bg-rose-50/30 ring-1 ring-rose-300/40'
+                      : isSelected
                       ? 'border-blue-600 bg-blue-50/40 ring-2 ring-blue-500/20'
                       : 'border-slate-200 hover:border-slate-300 bg-white'
                   }`}
@@ -297,11 +325,18 @@ export default function AdminCalendarPage() {
                     >
                       {d.dayNum}
                     </span>
-                    {d.events.length > 0 && (
-                      <span className="text-[10px] font-bold text-slate-400">
-                        {d.events.length} slot{d.events.length > 1 ? 's' : ''}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {d.hasConflict && (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black uppercase">
+                          Conflict
+                        </span>
+                      )}
+                      {d.events.length > 0 && (
+                        <span className="text-[10px] font-bold text-slate-400">
+                          {d.events.length} slot{d.events.length > 1 ? 's' : ''}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="space-y-1 mt-1 overflow-y-auto max-h-20">
