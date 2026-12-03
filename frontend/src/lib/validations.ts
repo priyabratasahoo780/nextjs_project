@@ -91,6 +91,56 @@ export const registerSchema = z
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Email address is required')
+    .email('Please enter a valid email address'),
+  universityCode: z
+    .string()
+    .trim()
+    .min(3, 'Registered University Campus Code is required'),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .min(1, 'Email address is required')
+      .email('Please enter a valid email address'),
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Verification code must be a 6-digit number'),
+    newPassword: z
+      .string()
+      .min(6, 'New password must be at least 6 characters long')
+      .max(128, 'Password cannot exceed 128 characters'),
+    confirmPassword: z
+      .string()
+      .min(1, 'Please confirm your new password'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: z
+      .string()
+      .min(6, 'New password must be at least 6 characters long')
+      .max(128, 'Password cannot exceed 128 characters'),
+    confirmPassword: z.string().min(1, 'Please confirm your new password'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 /**
  * Validates arbitrary data against a Zod schema and returns formatted errors
  */

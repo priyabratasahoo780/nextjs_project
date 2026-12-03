@@ -32,3 +32,19 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
   requiredRole: z.enum(['USER', 'ADMIN']).optional(),
 });
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email('Invalid email address'),
+  universityCode: z.string().trim().min(3, 'University Campus Code is required'),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().email('Invalid email address'),
+  otp: z.string().trim().regex(/^\d{6}$/, 'Verification code must be 6 digits'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+});

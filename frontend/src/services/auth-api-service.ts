@@ -72,4 +72,34 @@ export const authApiService = {
       body: data,
     });
   },
+
+  async forgotPassword(data: { email: string; universityCode: string }): Promise<{
+    email: string;
+    universityName: string;
+    verificationCode: string;
+    expiresInMinutes: number;
+  }> {
+    return apiRequest('/auth/forgot-password', {
+      method: 'POST',
+      body: data,
+      skipAuth: true,
+    });
+  },
+
+  async resetPassword(data: { email: string; otp: string; newPassword: string }): Promise<{
+    email: string;
+  }> {
+    return apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: data,
+      skipAuth: true,
+    });
+  },
+
+  async changePassword(data: { currentPassword: string; newPassword: string }): Promise<null> {
+    return apiRequest('/auth/change-password', {
+      method: 'POST',
+      body: data,
+    });
+  },
 };

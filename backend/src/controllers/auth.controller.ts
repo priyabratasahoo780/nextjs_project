@@ -1,10 +1,17 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User.model.js';
 import { University } from '../models/University.model.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { IAuthRequest } from '../middleware/auth.middleware.js';
+
+const DEMO_PROTECTED_EMAILS = ['admin@resourcehub.edu', 'alex.morgan@campus.edu'];
+
+function hashResetOtp(otp: string): string {
+  return crypto.createHash('sha256').update(otp).digest('hex');
+}
 
 function generateToken(id: string, role: string): string {
   const secret = process.env.JWT_SECRET!;
@@ -239,6 +246,149 @@ export const updateMe = async (req: IAuthRequest, res: Response, next: NextFunct
         accountStatus: user.accountStatus,
         createdAt: user.createdAt,
       }, 'Profile updated successfully.')
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const forgotPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const normalizedEmail = req.body.email.toLowerCase().trim();
+    const normalizedUniCode = req.body.universityCode.toUpperCase().trim();
+
+    if (DEMO_PROTECTED_EMAILS.includes(normalizedEmail)) {
+      throw new ApiError(
+        403,
+        'Shared demo account passwords cannot be reset. Use "Fill Demo" on the Sign In page.'
+      );
+    }
+
+    const user = await User.findOne({
+      email: normalizedEmail,
+      universityCode: normalizedUniCode,
+    });
+
+    if (!user) {
+      throw new ApiError(
+        404,
+        'No active account matches both that Email Address and University Campus Code.'
+      );
+    }
+
+    if (user.accountStatus === 'SUSPENDED') {
+      throw new ApiError(403, 'Your account has been suspended. Contact your campus administrator.');
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    user.resetPasswordToken = hashResetOtp(otp);
+    user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+    user.resetPasswordAttempts = 0;
+    await user.save({ validateBeforeSave: false });
+
+    res.status(200).json(
+      new ApiResponse(
+        200,
+        {
+          email: user.email,
+          universityName: user.universityName,
+          verificationCode: otp,
+          expiresInMinutes: 15,
+        },
+        'Identity verified. Use the 6-digit verification code to set a new password.'
+      )
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resetPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const normalizedEmail = req.body.email.toLowerCase().trim();
+    const otp = req.body.otp.trim();
+    const { newPassword } = req.body;
+
+    if (DEMO_PROTECTED_EMAILS.includes(normalizedEmail)) {
+      throw new ApiError(403, 'Shared demo account passwords cannot be reset.');
+    }
+
+    const user = await User.findOne({ email: normalizedEmail }).select(
+      '+password +resetPasswordToken +resetPasswordExpires +resetPasswordAttempts'
+    );
+
+    if (!user || !user.resetPasswordToken || !user.resetPasswordExpires) {
+      throw new ApiError(400, 'No active password reset request found. Please verify your identity first.');
+    }
+
+    if (user.resetPasswordExpires.getTime() <= Date.now()) {
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpires = undefined;
+      user.resetPasswordAttempts = 0;
+      await user.save({ validateBeforeSave: false });
+      throw new ApiError(400, 'Verification code has expired. Please request a new code.');
+    }
+
+    if ((user.resetPasswordAttempts || 0) >= 5) {
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpires = undefined;
+      user.resetPasswordAttempts = 0;
+      await user.save({ validateBeforeSave: false });
+      throw new ApiError(429, 'Too many failed attempts. Please request a new verification code.');
+    }
+
+    const incomingHash = Buffer.from(hashResetOtp(otp), 'hex');
+    const storedHash = Buffer.from(user.resetPasswordToken, 'hex');
+    const isCodeValid =
+      incomingHash.length === storedHash.length && crypto.timingSafeEqual(incomingHash, storedHash);
+
+    if (!isCodeValid) {
+      user.resetPasswordAttempts = (user.resetPasswordAttempts || 0) + 1;
+      await user.save({ validateBeforeSave: false });
+      throw new ApiError(400, 'Invalid verification code. Please check the 6-digit code and try again.');
+    }
+
+    user.password = newPassword;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    user.resetPasswordAttempts = 0;
+    await user.save();
+
+    res.status(200).json(
+      new ApiResponse(
+        200,
+        { email: user.email },
+        'Password reset successfully. You can now sign in with your new password.'
+      )
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const changePassword = async (req: IAuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await User.findById(req.user!.id).select('+password');
+
+    if (!user) {
+      throw new ApiError(404, 'User not found.');
+    }
+
+    if (DEMO_PROTECTED_EMAILS.includes(user.email.toLowerCase())) {
+      throw new ApiError(403, 'Shared demo account passwords cannot be changed.');
+    }
+
+    const isMatch = await user.comparePassword(currentPassword);
+    if (!isMatch) {
+      throw new ApiError(400, 'Current password is incorrect.');
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    res.status(200).json(
+      new ApiResponse(200, null, 'Password updated successfully.')
     );
   } catch (error) {
     next(error);

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { authStore } from '@/store/auth-store';
 import { authApiService } from '@/services/auth-api-service';
+import { changePasswordSchema, validateWithZod } from '@/lib/validations';
 import { User } from '@/types/user';
 
 export default function ProfilePage() {
@@ -15,6 +16,12 @@ export default function ProfilePage() {
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<string | null>(null);
+  const [currentPasswordInput, setCurrentPasswordInput] = useState('');
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmNewPasswordInput, setConfirmNewPasswordInput] = useState('');
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -308,7 +315,7 @@ export default function ProfilePage() {
                   type="text"
                   readOnly
                   disabled
-                  value="Student"
+                  value={currentUser?.role || 'Student'}
                   className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F5F6FC] cursor-not-allowed"
                 />
               </div>
@@ -386,7 +393,7 @@ export default function ProfilePage() {
                   <span>Role</span>
                 </div>
                 <span className="px-3 py-0.5 rounded-full bg-[#EDE9FE] text-[#6338E8] text-xs font-bold">
-                  Student
+                  {currentUser?.role || 'Student'}
                 </span>
               </div>
 
@@ -398,7 +405,15 @@ export default function ProfilePage() {
                   </svg>
                   <span>Member Since</span>
                 </div>
-                <span className="font-bold text-[#171B35]">20 Nov, 2026</span>
+                <span className="font-bold text-[#171B35]">
+                  {currentUser?.createdAt
+                    ? new Date(currentUser.createdAt).toLocaleDateString('en-GB', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    : '—'}
+                </span>
               </div>
 
               {/* Account Status */}
@@ -442,7 +457,14 @@ export default function ProfilePage() {
               {/* Action 1: Change Password */}
               <button
                 type="button"
-                onClick={() => setActiveModal('password')}
+                onClick={() => {
+                  setPasswordError(null);
+                  setPasswordSuccess(null);
+                  setCurrentPasswordInput('');
+                  setNewPasswordInput('');
+                  setConfirmNewPasswordInput('');
+                  setActiveModal('password');
+                }}
                 className="border border-[#E7E8F1] hover:border-[#6338E8] rounded-2xl p-3 sm:p-4 text-center hover:bg-[#F5F6FC] transition cursor-pointer flex flex-col items-center justify-center gap-2.5 group shadow-2xs"
               >
                 <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center group-hover:scale-105 transition">
@@ -509,17 +531,96 @@ export default function ProfilePage() {
 
             <div className="py-4 text-xs text-[#737995] space-y-3">
               {activeModal === 'password' && (
-                <div className="space-y-3">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setPasswordError(null);
+                    setPasswordSuccess(null);
+                    const validation = validateWithZod(changePasswordSchema, {
+                      currentPassword: currentPasswordInput,
+                      newPassword: newPasswordInput,
+                      confirmPassword: confirmNewPasswordInput,
+                    });
+                    if (!validation.isValid) {
+                      setPasswordError(Object.values(validation.errors)[0] || 'Invalid password input.');
+                      return;
+                    }
+                    try {
+                      setPasswordLoading(true);
+                      await authApiService.changePassword({
+                        currentPassword: validation.data.currentPassword,
+                        newPassword: validation.data.newPassword,
+                      });
+                      setPasswordSuccess('Password updated successfully.');
+                      setCurrentPasswordInput('');
+                      setNewPasswordInput('');
+                      setConfirmNewPasswordInput('');
+                    } catch (err: any) {
+                      setPasswordError(err.message || 'Unable to change password.');
+                    } finally {
+                      setPasswordLoading(false);
+                    }
+                  }}
+                  className="space-y-3"
+                >
                   <p>Update your campus account password securely.</p>
+                  {passwordError && (
+                    <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium">
+                      {passwordError}
+                    </div>
+                  )}
+                  {passwordSuccess && (
+                    <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold">
+                      {passwordSuccess}
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-bold text-[#171B35] mb-1">Current Password</label>
-                    <input type="password" placeholder="••••••••" className="w-full px-3.5 py-2 border border-[#E7E8F1] rounded-xl bg-[#F5F6FC] text-[#171B35]" />
+                    <input
+                      type="password"
+                      value={currentPasswordInput}
+                      onChange={(e) => setCurrentPasswordInput(e.target.value)}
+                      placeholder="Enter current password"
+                      className="w-full px-3.5 py-2 border border-[#E7E8F1] rounded-xl bg-[#F5F6FC] text-[#171B35] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#171B35] mb-1">New Password</label>
-                    <input type="password" placeholder="••••••••" className="w-full px-3.5 py-2 border border-[#E7E8F1] rounded-xl bg-[#F5F6FC] text-[#171B35]" />
+                    <input
+                      type="password"
+                      value={newPasswordInput}
+                      onChange={(e) => setNewPasswordInput(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                      className="w-full px-3.5 py-2 border border-[#E7E8F1] rounded-xl bg-[#F5F6FC] text-[#171B35] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                    />
                   </div>
-                </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#171B35] mb-1">Confirm New Password</label>
+                    <input
+                      type="password"
+                      value={confirmNewPasswordInput}
+                      onChange={(e) => setConfirmNewPasswordInput(e.target.value)}
+                      placeholder="Re-enter new password"
+                      className="w-full px-3.5 py-2 border border-[#E7E8F1] rounded-xl bg-[#F5F6FC] text-[#171B35] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal(null)}
+                      className="px-4 py-2 border border-[#E7E8F1] text-[#737995] hover:text-[#171B35] text-xs font-bold rounded-xl cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={passwordLoading}
+                      className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer"
+                    >
+                      {passwordLoading ? 'Updating...' : 'Update Password'}
+                    </button>
+                  </div>
+                </form>
               )}
 
               {activeModal === 'notifications' && (
@@ -550,15 +651,17 @@ export default function ProfilePage() {
               )}
             </div>
 
-            <div className="flex justify-end pt-3 border-t border-[#E7E8F1]">
-              <button
-                type="button"
-                onClick={() => setActiveModal(null)}
-                className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
+            {activeModal !== 'password' && (
+              <div className="flex justify-end pt-3 border-t border-[#E7E8F1]">
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(null)}
+                  className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

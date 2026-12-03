@@ -16,6 +16,9 @@ export interface IUser extends Document {
   studentOrEmployeeId?: string;
   universityCode: string;
   universityName: string;
+  resetPasswordToken?: string;
+  resetPasswordExpires?: Date;
+  resetPasswordAttempts?: number;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
@@ -83,6 +86,19 @@ const userSchema = new Schema<IUser>(
       required: [true, 'University Name is required'],
       trim: true,
       default: 'Swarnim Startup & Innovation University',
+    },
+    resetPasswordToken: {
+      type: String,
+      select: false,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      select: false,
+    },
+    resetPasswordAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
     },
   },
   {
