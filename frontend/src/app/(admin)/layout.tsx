@@ -29,6 +29,7 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -36,7 +37,14 @@ export default function AdminLayout({
   const [overdueCount, setOverdueCount] = useState(0);
 
   useEffect(() => {
-    setCurrentUser(authStore.getState().user);
+    const initialState = authStore.getState();
+    if (!initialState.isAuthenticated || !initialState.user || initialState.user.role !== 'Admin') {
+      router.replace('/login?role=admin');
+      return;
+    }
+
+    setCurrentUser(initialState.user);
+    setAuthReady(true);
     fetchResourcesFromApi();
     fetchBookingsFromApi();
     fetchIssuesFromApi();
@@ -48,7 +56,14 @@ export default function AdminLayout({
     syncAlerts();
 
     const unsub = authStore.subscribe((state) => {
+      if (!state.isAuthenticated || !state.user || state.user.role !== 'Admin') {
+        setCurrentUser(null);
+        setAuthReady(false);
+        router.replace('/login?role=admin');
+        return;
+      }
       setCurrentUser(state.user);
+      setAuthReady(true);
     });
     const unsubB = bookingStore.subscribe(syncAlerts);
     const unsubI = issueReturnStore.subscribe(syncAlerts);
@@ -57,7 +72,7 @@ export default function AdminLayout({
       unsubB();
       unsubI();
     };
-  }, []);
+  }, [router]);
 
   // Close mobile sidebar on route change
   useEffect(() => {
@@ -93,6 +108,14 @@ export default function AdminLayout({
     { label: 'Analytics', href: '/admin/analytics', icon: AnalyticsIcon },
     { label: 'Settings', href: '/admin/settings', icon: SettingsIcon },
   ];
+
+  if (!authReady || !currentUser) {
+    return (
+      <div className="min-h-screen bg-[#F5F6FC] flex items-center justify-center text-sm font-semibold text-[#5A607F]">
+        Redirecting to Admin Sign In...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F5F6FC] flex font-sans antialiased text-[#171B35] relative">

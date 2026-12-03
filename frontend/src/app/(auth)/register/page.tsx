@@ -641,7 +641,7 @@ function RegisterFormContent() {
 
       <div className="mt-6 pt-4 border-t border-slate-100 text-center text-sm text-slate-600">
         Already have an account?{' '}
-        <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-500">
+        <Link href={`/login?role=${selectedRole.toLowerCase()}`} className="font-semibold text-blue-600 hover:text-blue-500">
           Sign in
         </Link>
       </div>

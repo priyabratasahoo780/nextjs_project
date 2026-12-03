@@ -1,9 +1,26 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { authStore } from '@/store/auth-store';
+import { User } from '@/types/user';
 
 export default function HomePage() {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    setCurrentUser(authStore.getState().isAuthenticated ? authStore.getState().user : null);
+    const unsub = authStore.subscribe((state) => {
+      setCurrentUser(state.isAuthenticated ? state.user : null);
+    });
+    return () => unsub();
+  }, []);
+
+  const studentPortalHref =
+    currentUser && currentUser.role !== 'Admin' ? '/dashboard' : '/login?role=user';
+  const adminPortalHref =
+    currentUser && currentUser.role === 'Admin' ? '/admin/dashboard' : '/login?role=admin';
+  const catalogHref = currentUser ? '/resources' : '/login?role=user';
   const features = [
     {
       title: 'Self-Service Booking',
@@ -133,7 +150,7 @@ export default function HomePage() {
               </svg>
               <span>Catalog</span>
             </a>
-            <Link href="/admin/dashboard" className="hover:text-[#6338E8] transition flex items-center gap-2">
+            <Link href={adminPortalHref} className="hover:text-[#6338E8] transition flex items-center gap-2">
               <svg className="w-4 h-4 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
               </svg>
@@ -218,7 +235,7 @@ export default function HomePage() {
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-2">
               <Link
-                href="/resources"
+                href={catalogHref}
                 className="px-6 py-3.5 bg-[#6338E8] hover:bg-[#5228D3] text-white font-bold text-sm rounded-2xl shadow-lg shadow-[#6338E8]/30 flex items-center justify-center gap-2 transition"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -494,7 +511,7 @@ export default function HomePage() {
           </div>
 
           <Link
-            href="/resources"
+            href={catalogHref}
             className="self-start sm:self-auto px-4 py-2 bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#6338E8] font-bold text-xs rounded-xl transition flex items-center gap-1"
           >
             <span>Browse entire catalog</span>
@@ -603,7 +620,7 @@ export default function HomePage() {
                 Browse lab equipment, reserve seminar rooms, and track active loan checkouts.
               </p>
               <Link
-                href="/dashboard"
+                href={studentPortalHref}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#6338E8] hover:bg-[#5228D3] text-white font-bold text-xs rounded-xl shadow-md shadow-[#6338E8]/20 transition"
               >
                 <span>Go to Student Dashboard</span>
@@ -648,7 +665,7 @@ export default function HomePage() {
                 Approve requests, manage inventory, execute barcode checkout, and review analytics.
               </p>
               <Link
-                href="/admin/dashboard"
+                href={adminPortalHref}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-slate-200 hover:border-slate-300 text-[#171B35] font-bold text-xs rounded-xl shadow-xs transition"
               >
                 <span>Go to Admin Control Center</span>
@@ -670,7 +687,7 @@ export default function HomePage() {
             <Link href="/login" className="hover:text-[#6338E8] transition">
               Portal Login
             </Link>
-            <Link href="/admin/dashboard" className="hover:text-[#6338E8] transition">
+            <Link href={adminPortalHref} className="hover:text-[#6338E8] transition">
               Admin Console
             </Link>
           </div>

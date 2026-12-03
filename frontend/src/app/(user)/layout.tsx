@@ -59,6 +59,7 @@ export default function UserLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Top Navbar States
@@ -84,7 +85,14 @@ export default function UserLayout({
   const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setCurrentUser(authStore.getState().user);
+    const initialState = authStore.getState();
+    if (!initialState.isAuthenticated || !initialState.user) {
+      router.replace('/login?role=user');
+      return;
+    }
+
+    setCurrentUser(initialState.user);
+    setAuthReady(true);
     fetchResourcesFromApi();
     fetchBookingsFromApi();
 
@@ -113,10 +121,17 @@ export default function UserLayout({
       }
     };
 
-    syncNotifications(authStore.getState().user);
+    syncNotifications(initialState.user);
 
     const unsub = authStore.subscribe((state) => {
+      if (!state.isAuthenticated || !state.user) {
+        setCurrentUser(null);
+        setAuthReady(false);
+        router.replace('/login?role=user');
+        return;
+      }
       setCurrentUser(state.user);
+      setAuthReady(true);
       syncNotifications(state.user);
     });
     const unsubB = bookingStore.subscribe(() => {
@@ -126,7 +141,7 @@ export default function UserLayout({
       unsub();
       unsubB();
     };
-  }, [readIds]);
+  }, [readIds, router]);
 
   useEffect(() => {
     const unsubRes = resourceStore.subscribe((state) => {
@@ -223,6 +238,14 @@ export default function UserLayout({
 
   const currentUniversityName = currentUser?.universityName || 'My University';
   const currentUniversityCode = currentUser?.universityCode || '';
+
+  if (!authReady || !currentUser) {
+    return (
+      <div className="min-h-screen bg-[#F5F6FC] flex items-center justify-center text-sm font-semibold text-[#5A607F]">
+        Redirecting to Sign In...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F5F6FC] flex font-sans antialiased text-[#171B35] relative">

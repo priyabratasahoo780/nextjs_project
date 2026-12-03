@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { authStore } from '@/store/auth-store';
 import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
 import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
@@ -11,9 +11,19 @@ import { User, UserRole } from '@/types/user';
 import { loginSchema, validateWithZod } from '@/lib/validations';
 import { API_BASE_URL } from '@/lib/constants';
 
-export default function LoginPage() {
+function LoginFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [selectedRole, setSelectedRole] = useState<'USER' | 'ADMIN'>('USER');
+
+  useEffect(() => {
+    const roleParam = searchParams.get('role');
+    if (roleParam?.toLowerCase() === 'admin') {
+      setSelectedRole('ADMIN');
+    } else if (roleParam?.toLowerCase() === 'user' || roleParam?.toLowerCase() === 'student') {
+      setSelectedRole('USER');
+    }
+  }, [searchParams]);
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -311,5 +321,13 @@ export default function LoginPage() {
         </Link>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-slate-400 text-sm">Loading sign-in portal...</div>}>
+      <LoginFormContent />
+    </Suspense>
   );
 }
