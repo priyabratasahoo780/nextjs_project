@@ -41,7 +41,10 @@ export const getAllUsers = async (req: IAuthRequest, res: Response, next: NextFu
 
 export const getUserById = async (req: IAuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const user = await User.findById(req.params.id).select('-password');
+    const user = await User.findOne({
+      _id: req.params.id,
+      universityCode: req.user!.universityCode,
+    }).select('-password');
     if (!user) throw new ApiError(404, 'User not found.');
     res.status(200).json(new ApiResponse(200, user, 'User fetched.'));
   } catch (error) {
@@ -56,8 +59,8 @@ export const updateUserStatus = async (req: IAuthRequest, res: Response, next: N
       throw new ApiError(400, 'Status must be ACTIVE or SUSPENDED.');
     }
 
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, universityCode: req.user!.universityCode },
       { accountStatus: status },
       { new: true }
     ).select('-password');
