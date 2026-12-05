@@ -38,6 +38,8 @@ jobs:
         run: npm ci
 
       - name: Build Next.js App
+        env:
+          NEXT_PUBLIC_API_URL: https://booking-system-y2nh.onrender.com/api
         run: npm run build
 
       - name: Upload Build Artifacts

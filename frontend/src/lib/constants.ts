@@ -1,6 +1,17 @@
 export const APP_NAME = 'ResourceHub';
 export const APP_DESCRIPTION = 'Smart Equipment & Resource Booking Platform';
-export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+
+const PRODUCTION_API_URL = 'https://booking-system-y2nh.onrender.com/api';
+const DEVELOPMENT_API_URL = 'http://localhost:5000/api';
+const DEFAULT_API_BASE_URL =
+  process.env.NODE_ENV === 'production' ? PRODUCTION_API_URL : DEVELOPMENT_API_URL;
+
+function normalizeApiBaseUrl(rawUrl?: string): string {
+  const trimmed = (rawUrl || DEFAULT_API_BASE_URL).trim().replace(/\/+$/, '');
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
+export const API_BASE_URL = normalizeApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export const RESOURCE_CATEGORIES = [
   'Cameras',

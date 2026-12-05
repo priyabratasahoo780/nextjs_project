@@ -1,6 +1,7 @@
 import { authStore } from '@/store/auth-store';
+import { API_BASE_URL } from '@/lib/constants';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_BASE = API_BASE_URL;
 
 function getAuthHeader(): HeadersInit {
   if (typeof window === 'undefined') return { 'Content-Type': 'application/json' };

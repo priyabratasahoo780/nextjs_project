@@ -12,10 +12,10 @@ import {
 import { mockBookings } from '../data/mock-bookings';
 import { resourceStore } from './resource-store';
 import { authStore } from './auth-store';
-import { STANDARD_TIME_OPTIONS } from '../lib/constants';
+import { STANDARD_TIME_OPTIONS, API_BASE_URL } from '../lib/constants';
 import { parseTimeToMinutes, to24HourTime, to12HourTime, isDemoAccount } from '../lib/utils';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = API_BASE_URL;
 
 interface BookingStoreState {
   bookings: Booking[];

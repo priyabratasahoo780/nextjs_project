@@ -12,9 +12,10 @@ import {
 } from '../types/issue-return';
 import { bookingStore } from './booking-store';
 import { resourceStore } from './resource-store';
+import { API_BASE_URL } from '../lib/constants';
 
 const STORAGE_KEY = 'resourcehub_issue_return_v1';
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = API_BASE_URL;
 
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;

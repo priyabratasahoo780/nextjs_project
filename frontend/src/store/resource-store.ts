@@ -3,8 +3,9 @@
 import { Resource, ResourceFilterParams } from '../types/resource';
 import { mockResources } from '../data/mock-resources';
 import { isDemoAccount } from '../lib/utils';
+import { API_BASE_URL } from '../lib/constants';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = API_BASE_URL;
 
 interface ResourceStoreState {
   resources: Resource[];

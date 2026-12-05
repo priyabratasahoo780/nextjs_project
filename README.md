@@ -168,7 +168,11 @@ cd nextjs_project
    ```bash
    npm install
    ```
-3. Start the Next.js development server:
+3. Configure `frontend/.env.local` for local development (production builds default to `https://booking-system-y2nh.onrender.com/api`):
+   ```env
+   NEXT_PUBLIC_API_URL=http://localhost:5000/api
+   ```
+4. Start the Next.js development server:
    ```bash
    npm run dev
    ```

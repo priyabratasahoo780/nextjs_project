@@ -1,6 +1,8 @@
 'use client';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+import { API_BASE_URL } from './constants';
+
+const BASE_URL = API_BASE_URL;
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;
