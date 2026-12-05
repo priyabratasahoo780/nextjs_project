@@ -14,7 +14,10 @@ function hashResetOtp(otp: string): string {
 }
 
 function generateToken(id: string, role: string): string {
-  const secret = process.env.JWT_SECRET!;
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new ApiError(500, 'Server configuration error: JWT_SECRET is not set.');
+  }
   const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
   return jwt.sign({ id, role }, secret, { expiresIn } as jwt.SignOptions);
 }
@@ -34,7 +37,8 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       universityCode,
     } = req.body;
 
-    const existing = await User.findOne({ email: email.toLowerCase() });
+    const normalizedEmail = email.toLowerCase().trim();
+    const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       throw new ApiError(409, 'An account with this email already exists.');
     }
@@ -48,14 +52,19 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         throw new ApiError(403, 'Invalid Admin Security Key. Please provide the authorized administrator key to register as Admin.');
       }
 
-      finalUniversityName = universityName?.trim() || 'Swarnim Startup & Innovation University';
+      if (!universityName || universityName.trim().length < 2) {
+        throw new ApiError(400, 'University / College Name is required to register as an Administrator.');
+      }
+
+      finalUniversityName = universityName.trim();
 
       // Generate or sanitize universityCode
       if (universityCode && universityCode.trim()) {
         finalUniversityCode = universityCode.toUpperCase().trim().replace(/[^A-Z0-9_-]/g, '');
-      } else {
-        const words = finalUniversityName.split(' ');
-        const firstWord = words[0].toUpperCase().replace(/[^A-Z0-9]/g, '');
+      }
+      if (!finalUniversityCode) {
+        const words = finalUniversityName.trim().split(/\s+/);
+        const firstWord = (words[0] || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'CAMPUS';
         const randomNum = Math.floor(1000 + Math.random() * 9000);
         finalUniversityCode = `UNI-${firstWord}-${randomNum}`;
       }
@@ -73,7 +82,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       }
 
       const inputCode = universityCode.toUpperCase().trim();
-      let matchedUni = await University.findOne({ code: inputCode });
+      const matchedUni = await University.findOne({ code: inputCode });
       if (!matchedUni) {
         const adminUser = await User.findOne({ role: 'ADMIN', universityCode: inputCode });
         if (adminUser) {
@@ -92,25 +101,30 @@ export const register = async (req: Request, res: Response, next: NextFunction):
     }
 
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password,
-      phone,
-      department,
-      studentOrEmployeeId,
+      phone: phone?.trim() || undefined,
+      department: department?.trim() || undefined,
+      studentOrEmployeeId: studentOrEmployeeId?.trim() || undefined,
       role: role === 'ADMIN' ? 'ADMIN' : 'USER',
       universityCode: finalUniversityCode,
       universityName: finalUniversityName,
     });
 
     if (role === 'ADMIN') {
-      await University.create({
-        code: finalUniversityCode,
-        name: finalUniversityName,
-        adminId: user._id,
-        adminName: user.name,
-        adminEmail: user.email,
-      });
+      try {
+        await University.create({
+          code: finalUniversityCode,
+          name: finalUniversityName,
+          adminId: user._id,
+          adminName: user.name,
+          adminEmail: user.email,
+        });
+      } catch (uniErr) {
+        await User.findByIdAndDelete(user._id);
+        throw uniErr;
+      }
     }
 
     const token = generateToken(user._id.toString(), user.role);

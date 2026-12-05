@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authStore } from '@/store/auth-store';
@@ -32,7 +32,9 @@ function RegisterFormContent() {
   const [error, setError] = useState('');
 
   const [uniVerifiedName, setUniVerifiedName] = useState<string>('');
+  const [uniLookupWarning, setUniLookupWarning] = useState<string>('');
   const [verifyingUni, setVerifyingUni] = useState(false);
+  const latestUniCodeRef = useRef<string>('');
 
   const [createdAdminInfo, setCreatedAdminInfo] = useState<{
     code: string;
@@ -66,10 +68,53 @@ function RegisterFormContent() {
     }
   };
 
+  const validateUniCodeWithApi = async (rawCode: string) => {
+    const code = rawCode.toUpperCase().trim();
+    latestUniCodeRef.current = code;
+    setUniVerifiedName('');
+    setUniLookupWarning('');
+
+    if (code.length < 6) {
+      setVerifyingUni(false);
+      return;
+    }
+
+    try {
+      setVerifyingUni(true);
+      const res = await fetch(`${API_BASE_URL}/universities/validate/${encodeURIComponent(code)}`);
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+
+      if (latestUniCodeRef.current !== code) return;
+
+      if (res.ok && json?.data?.name) {
+        setUniVerifiedName(json.data.name);
+        setUniLookupWarning('');
+      } else {
+        setUniVerifiedName('');
+        if (res.status === 404) {
+          setUniLookupWarning(json?.message || `University code "${code}" was not found.`);
+        }
+      }
+    } catch {
+      if (latestUniCodeRef.current === code) {
+        setUniVerifiedName('');
+      }
+    } finally {
+      if (latestUniCodeRef.current === code) {
+        setVerifyingUni(false);
+      }
+    }
+  };
+
   const handleUniversityCodeChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const code = e.target.value.toUpperCase();
     setFormData((prev) => ({ ...prev, universityCode: code }));
-    setUniVerifiedName('');
     if (error) setError('');
     if (fieldErrors.universityCode) {
       setFieldErrors((prev) => {
@@ -78,23 +123,7 @@ function RegisterFormContent() {
         return copy;
       });
     }
-
-    if (code.length >= 6) {
-      try {
-        setVerifyingUni(true);
-        const res = await fetch(`${API_BASE_URL}/universities/validate/${encodeURIComponent(code)}`);
-        const json = await res.json();
-        if (res.ok && json.data?.name) {
-          setUniVerifiedName(json.data.name);
-        } else {
-          setUniVerifiedName('');
-        }
-      } catch {
-        setUniVerifiedName('');
-      } finally {
-        setVerifyingUni(false);
-      }
-    }
+    await validateUniCodeWithApi(code);
   };
 
   const handleFillDemoKey = () => {
@@ -111,12 +140,13 @@ function RegisterFormContent() {
     }
   };
 
-  const handleFillDemoUni = () => {
+  const handleFillDemoUni = async () => {
+    const demoCode = 'UNI-SWARNIM-2026';
     setFormData((prev) => ({
       ...prev,
-      universityCode: 'UNI-SWARNIM-2026',
+      universityCode: demoCode,
     }));
-    setUniVerifiedName('Swarnim Startup & Innovation University');
+    setError('');
     if (fieldErrors.universityCode) {
       setFieldErrors((prev) => {
         const copy = { ...prev };
@@ -124,6 +154,7 @@ function RegisterFormContent() {
         return copy;
       });
     }
+    await validateUniCodeWithApi(demoCode);
   };
 
   const handleCopyCode = () => {
@@ -185,10 +216,31 @@ function RegisterFormContent() {
         }),
       });
 
-      const json = await res.json();
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
 
       if (!res.ok) {
-        throw new Error(json.message || 'Registration failed.');
+        const detail =
+          Array.isArray(json?.errors) && json.errors.length > 0
+            ? json.errors.join(' | ')
+            : json?.message || `Registration failed (HTTP ${res.status}).`;
+        if (res.status === 409) {
+          setFieldErrors((prev) => ({ ...prev, email: detail }));
+        } else if (res.status === 403) {
+          setFieldErrors((prev) => ({ ...prev, adminKey: detail }));
+        } else if (res.status === 404 && selectedRole === 'USER') {
+          setFieldErrors((prev) => ({ ...prev, universityCode: detail }));
+        }
+        throw new Error(detail);
+      }
+
+      if (!json?.data?.token || !json?.data?.user) {
+        throw new Error('Unexpected response from authentication server.');
       }
 
       const { token, user } = json.data;
@@ -485,6 +537,8 @@ function RegisterFormContent() {
                 </svg>
                 <span>Connected to: <strong>{uniVerifiedName}</strong></span>
               </div>
+            ) : uniLookupWarning ? (
+              <p className="mt-1 text-xs text-amber-700 font-medium">{uniLookupWarning}</p>
             ) : (
               <p className="text-[11px] text-slate-500 mt-1">
                 Enter the code provided by your university admin to access your campus resources.

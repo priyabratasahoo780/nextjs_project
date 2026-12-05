@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { University } from '../models/University.model.js';
+import { User } from '../models/User.model.js';
 import { IAuthRequest } from '../middleware/auth.middleware.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -12,14 +13,23 @@ export const validateUniversityCode = async (req: Request, res: Response, next: 
     }
 
     const uni = await University.findOne({ code: rawCode });
+    let resolvedCode = uni?.code || '';
+    let resolvedName = uni?.name || '';
+
     if (!uni) {
-      throw new ApiError(404, `University code "${rawCode}" not found. Please contact your college administrator.`);
+      const adminUser = await User.findOne({ role: 'ADMIN', universityCode: rawCode });
+      if (adminUser) {
+        resolvedCode = adminUser.universityCode;
+        resolvedName = adminUser.universityName;
+      } else {
+        throw new ApiError(404, `University code "${rawCode}" not found. Please contact your college administrator.`);
+      }
     }
 
     res.status(200).json(
       new ApiResponse(200, {
-        code: uni.code,
-        name: uni.name,
+        code: resolvedCode,
+        name: resolvedName,
       }, 'University verified successfully.')
     );
   } catch (error) {

@@ -15,20 +15,20 @@ export const validate = (schema: ZodSchema) => {
 };
 
 export const registerSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
-  email: z.string().email('Invalid email address'),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  email: z.string().trim().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
-  phone: z.string().optional(),
-  department: z.string().optional(),
-  studentOrEmployeeId: z.string().optional(),
+  phone: z.string().trim().optional(),
+  department: z.string().trim().optional(),
+  studentOrEmployeeId: z.string().trim().optional(),
   role: z.enum(['USER', 'ADMIN']).optional().default('USER'),
-  adminKey: z.string().optional(),
-  universityName: z.string().optional(),
-  universityCode: z.string().optional(),
+  adminKey: z.string().trim().optional(),
+  universityName: z.string().trim().optional(),
+  universityCode: z.string().trim().optional(),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z.string().trim().email('Invalid email address'),
   password: z.string().min(1, 'Password is required'),
   requiredRole: z.enum(['USER', 'ADMIN']).optional(),
 });

@@ -31,6 +31,7 @@ function LoginFormContent() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [roleMismatchTarget, setRoleMismatchTarget] = useState<'USER' | 'ADMIN' | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -39,6 +40,7 @@ function LoginFormContent() {
       [name]: value,
     }));
     if (error) setError('');
+    if (roleMismatchTarget) setRoleMismatchTarget(null);
     if (fieldErrors[name]) {
       setFieldErrors((prev) => {
         const copy = { ...prev };
@@ -63,12 +65,14 @@ function LoginFormContent() {
       });
     }
     setError('');
+    setRoleMismatchTarget(null);
     setFieldErrors({});
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setRoleMismatchTarget(null);
 
     // Zod client-side validation
     const validation = validateWithZod(loginSchema, {
@@ -98,10 +102,29 @@ function LoginFormContent() {
         }),
       });
 
-      const json = await res.json();
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
 
       if (!res.ok) {
-        throw new Error(json.message || 'Invalid credentials.');
+        const detail =
+          Array.isArray(json?.errors) && json.errors.length > 0
+            ? json.errors.join(' | ')
+            : json?.message || `Sign in failed (HTTP ${res.status}).`;
+        if (res.status === 403 && detail.includes('Admin tab')) {
+          setRoleMismatchTarget('ADMIN');
+        } else if (res.status === 403 && detail.includes('User tab')) {
+          setRoleMismatchTarget('USER');
+        }
+        throw new Error(detail);
+      }
+
+      if (!json?.data?.token || !json?.data?.user) {
+        throw new Error('Unexpected response from authentication server.');
       }
 
       const { token, user } = json.data;
@@ -163,6 +186,7 @@ function LoginFormContent() {
           onClick={() => {
             setSelectedRole('USER');
             setError('');
+            setRoleMismatchTarget(null);
             setFieldErrors({});
           }}
           className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
@@ -182,6 +206,7 @@ function LoginFormContent() {
           onClick={() => {
             setSelectedRole('ADMIN');
             setError('');
+            setRoleMismatchTarget(null);
             setFieldErrors({});
           }}
           className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
@@ -223,11 +248,26 @@ function LoginFormContent() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg flex items-start gap-2">
-          <svg className="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>{error}</span>
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg space-y-2">
+          <div className="flex items-start gap-2">
+            <svg className="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{error}</span>
+          </div>
+          {roleMismatchTarget && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedRole(roleMismatchTarget);
+                setError('');
+                setRoleMismatchTarget(null);
+              }}
+              className="text-xs font-bold underline text-[#6338E8] hover:text-[#5228D3] cursor-pointer pl-7"
+            >
+              Switch to {roleMismatchTarget === 'ADMIN' ? 'Admin / Staff' : 'Student / User'} tab
+            </button>
+          )}
         </div>
       )}
 

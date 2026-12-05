@@ -1,83 +1,61 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
+import path from 'path';
 import { User } from '../models/User.model.js';
 import { Resource } from '../models/Resource.model.js';
 import { University } from '../models/University.model.js';
 import { connectDB } from '../config/database.js';
 
-async function seed() {
-  try {
-    await connectDB();
-    console.log('Connected to MongoDB. Starting seed...');
+export async function ensureDemoSeedData(): Promise<void> {
+  const defaultUniCode = 'UNI-SWARNIM-2026';
+  const defaultUniName = 'Swarnim Startup & Innovation University';
 
-    const defaultUniCode = 'UNI-SWARNIM-2026';
-    const defaultUniName = 'Swarnim Startup & Innovation University';
+  let admin = await User.findOne({ email: 'admin@resourcehub.edu' });
+  if (!admin) {
+    admin = await User.create({
+      name: 'ResourceHub Admin',
+      email: 'admin@resourcehub.edu',
+      password: 'Admin@1234',
+      role: 'ADMIN',
+      department: 'Administration',
+      studentOrEmployeeId: 'ADMIN-001',
+      universityCode: defaultUniCode,
+      universityName: defaultUniName,
+      accountStatus: 'ACTIVE',
+    });
+    console.log('Seeded demo admin: admin@resourcehub.edu');
+  }
 
-    // Create or update default university
-    let admin = await User.findOne({ email: 'admin@resourcehub.edu' });
-    if (!admin) {
-      admin = await User.create({
-        name: 'ResourceHub Admin',
-        email: 'admin@resourcehub.edu',
-        password: 'Admin@1234',
-        role: 'ADMIN',
-        department: 'Administration',
-        studentOrEmployeeId: 'ADMIN-001',
-        universityCode: defaultUniCode,
-        universityName: defaultUniName,
-        accountStatus: 'ACTIVE',
-      });
-      console.log('Admin user created: admin@resourcehub.edu / Admin@1234');
-    } else {
-      admin.universityCode = defaultUniCode;
-      admin.universityName = defaultUniName;
-      await admin.save();
-      console.log('Admin user updated with university info.');
-    }
+  const existingUni = await University.findOne({ code: defaultUniCode });
+  if (!existingUni) {
+    await University.create({
+      code: defaultUniCode,
+      name: defaultUniName,
+      adminId: admin._id,
+      adminName: admin.name,
+      adminEmail: admin.email,
+    });
+    console.log(`Seeded default university: ${defaultUniName} (${defaultUniCode})`);
+  }
 
-    const existingUni = await University.findOne({ code: defaultUniCode });
-    if (!existingUni) {
-      await University.create({
-        code: defaultUniCode,
-        name: defaultUniName,
-        adminId: admin._id,
-        adminName: admin.name,
-        adminEmail: admin.email,
-      });
-      console.log(`Default university created: ${defaultUniName} (${defaultUniCode})`);
-    }
+  const user = await User.findOne({ email: 'alex.morgan@campus.edu' });
+  if (!user) {
+    await User.create({
+      name: 'Alex Morgan',
+      email: 'alex.morgan@campus.edu',
+      password: 'User@1234',
+      role: 'USER',
+      department: 'Computer Science & Engineering',
+      studentOrEmployeeId: 'CS-2024-8831',
+      universityCode: defaultUniCode,
+      universityName: defaultUniName,
+      accountStatus: 'ACTIVE',
+    });
+    console.log('Seeded demo user: alex.morgan@campus.edu');
+  }
 
-    // Create or update test student
-    let user = await User.findOne({ email: 'alex.morgan@campus.edu' });
-    if (!user) {
-      user = await User.create({
-        name: 'Alex Morgan',
-        email: 'alex.morgan@campus.edu',
-        password: 'User@1234',
-        role: 'USER',
-        department: 'Computer Science & Engineering',
-        studentOrEmployeeId: 'CS-2024-8831',
-        universityCode: defaultUniCode,
-        universityName: defaultUniName,
-        accountStatus: 'ACTIVE',
-      });
-      console.log('Test user created: alex.morgan@campus.edu / User@1234');
-    } else {
-      user.universityCode = defaultUniCode;
-      user.universityName = defaultUniName;
-      await user.save();
-      console.log('Test user updated with university info.');
-    }
-
-    // Update any existing resources without universityCode
-    await Resource.updateMany(
-      { $or: [{ universityCode: { $exists: false } }, { universityCode: null }, { universityCode: '' }] },
-      { $set: { universityCode: defaultUniCode, universityName: defaultUniName } }
-    );
-
-    // Create sample resources
-    const resourceCount = await Resource.countDocuments();
-    if (resourceCount === 0) {
+  const demoResourceCount = await Resource.countDocuments({ universityCode: defaultUniCode });
+  if (demoResourceCount === 0) {
       const sampleResources = [
         {
           name: 'Canon EOS 5D Mark IV',
@@ -235,15 +213,18 @@ async function seed() {
           universityName: defaultUniName,
         }))
       );
-      console.log('Sample resources created.');
-    } else {
-      console.log(`${resourceCount} resources already exist. Skipping resource seed.`);
-    }
+      console.log('Sample demo resources created.');
+  }
+}
 
+async function runCliSeed() {
+  try {
+    await connectDB();
+    console.log('Connected to MongoDB. Starting seed...');
+    await ensureDemoSeedData();
     console.log('\nSeed completed successfully!');
     console.log('Admin login: admin@resourcehub.edu / Admin@1234');
     console.log('User login:  alex.morgan@campus.edu / User@1234');
-
     await mongoose.disconnect();
     process.exit(0);
   } catch (error) {
@@ -253,4 +234,7 @@ async function seed() {
   }
 }
 
-seed();
+const invokedFile = process.argv[1] ? path.basename(process.argv[1]) : '';
+if (invokedFile === 'seedData.ts' || invokedFile === 'seedData.js') {
+  runCliSeed();
+}

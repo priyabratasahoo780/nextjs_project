@@ -13,6 +13,7 @@ import universityRoutes from './routes/university.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 // CORS Configuration for local & production deployments
 const clientUrl = process.env.CLIENT_URL || '';
@@ -46,10 +47,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 const authRequestCounts = new Map<string, { count: number; resetAt: number }>();
-const AUTH_RATE_LIMIT = 20;
+const AUTH_RATE_LIMIT = 60;
 const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
 
 app.use('/api/auth', (req: any, res: any, next: any) => {
+  if (req.method === 'GET') {
+    return next();
+  }
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   const now = Date.now();
   const record = authRequestCounts.get(ip);
