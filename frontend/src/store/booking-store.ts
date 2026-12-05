@@ -13,7 +13,13 @@ import { mockBookings } from '../data/mock-bookings';
 import { resourceStore } from './resource-store';
 import { authStore } from './auth-store';
 import { STANDARD_TIME_OPTIONS, API_BASE_URL } from '../lib/constants';
-import { parseTimeToMinutes, to24HourTime, to12HourTime, isDemoAccount } from '../lib/utils';
+import {
+  parseTimeToMinutes,
+  to24HourTime,
+  to12HourTime,
+  isDemoAccount,
+  getCategoryFallbackImage,
+} from '../lib/utils';
 
 const API_URL = API_BASE_URL;
 
@@ -41,64 +47,94 @@ function getAuthToken(): string | null {
   return null;
 }
 
+let inFlightBookingSync: Promise<void> | null = null;
+
+async function fetchWithSingleRetry(url: string, headers: Record<string, string>): Promise<Response> {
+  try {
+    return await fetch(url, { headers });
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return await fetch(url, { headers });
+  }
+}
+
 export async function fetchBookingsFromApi(): Promise<void> {
   if (typeof window === 'undefined') return;
-  try {
-    const token = getAuthToken();
-    if (!token) return;
+  if (inFlightBookingSync) return inFlightBookingSync;
 
-    let res = await fetch(`${API_URL}/bookings?limit=100`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+  inFlightBookingSync = (async () => {
+    try {
+      const token = getAuthToken();
+      if (!token) return;
 
-    if (res.status === 403) {
-      res = await fetch(`${API_URL}/bookings/my-bookings?limit=100`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const userRole = authStore.getState().user?.role;
+      const primaryEndpoint =
+        userRole === 'Admin'
+          ? `${API_URL}/bookings?limit=100`
+          : `${API_URL}/bookings/my-bookings?limit=100`;
+
+      let res = await fetchWithSingleRetry(primaryEndpoint, {
+        Authorization: `Bearer ${token}`,
       });
+
+      if (res.status === 403 && userRole === 'Admin') {
+        res = await fetchWithSingleRetry(`${API_URL}/bookings/my-bookings?limit=100`, {
+          Authorization: `Bearer ${token}`,
+        });
+      }
+
+      if (!res.ok) return;
+
+      const json = await res.json();
+      const remoteBookings = json?.data?.bookings;
+      if (Array.isArray(remoteBookings)) {
+        const mappedBookings: Booking[] = remoteBookings.map((b: any) => ({
+          id: b._id || b.id,
+          bookingReference: b.bookingReference,
+          resourceId: typeof b.resourceId === 'object' ? b.resourceId?._id : b.resourceId,
+          resourceName: b.resourceName,
+          category: b.category,
+          resourceImageUrl:
+            b.resourceImageUrl ||
+            (typeof b.resourceId === 'object' && b.resourceId?.images?.[0]) ||
+            getCategoryFallbackImage(b.category, b.resourceName),
+          userId: typeof b.userId === 'object' ? b.userId?._id : b.userId,
+          userName: b.userName,
+          userEmail: b.userEmail,
+          department: b.department || '',
+          date: b.bookingDate ? new Date(b.bookingDate).toISOString().split('T')[0] : b.date,
+          startTime: to12HourTime(b.startTime),
+          endTime: to12HourTime(b.endTime),
+          quantity: b.requestedQuantity || b.quantity,
+          purpose: b.purpose,
+          notes: b.notes,
+          status: (b.status
+            ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase()
+            : 'Pending') as BookingStatus,
+          adminNotes: b.adminNotes,
+          location: b.location || 'Campus Facilities',
+          createdAt: b.createdAt || new Date().toISOString(),
+          updatedAt: b.updatedAt || new Date().toISOString(),
+          issuedAt: b.issuedAt,
+          expectedReturnDate: b.expectedReturnDate,
+          actualReturnDate: b.actualReturnDate,
+        }));
+
+        currentState = {
+          ...currentState,
+          bookings: mappedBookings,
+        };
+        saveToStorage();
+        notify();
+      }
+    } catch {
+      console.info('[ResourceHub] Booking sync deferred: backend API currently unavailable.');
+    } finally {
+      inFlightBookingSync = null;
     }
+  })();
 
-    if (!res.ok) return;
-
-    const json = await res.json();
-    const remoteBookings = json?.data?.bookings;
-    if (Array.isArray(remoteBookings)) {
-      const mappedBookings: Booking[] = remoteBookings.map((b: any) => ({
-        id: b._id || b.id,
-        bookingReference: b.bookingReference,
-        resourceId: typeof b.resourceId === 'object' ? b.resourceId?._id : b.resourceId,
-        resourceName: b.resourceName,
-        category: b.category,
-        resourceImageUrl: b.resourceImageUrl || (typeof b.resourceId === 'object' && b.resourceId?.images?.[0]) || (b.resourceName?.includes('MacBook') ? 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80' : b.resourceName?.includes('Cinema') || b.resourceName?.includes('FX3') ? 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80' : 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80'),
-        userId: typeof b.userId === 'object' ? b.userId?._id : b.userId,
-        userName: b.userName,
-        userEmail: b.userEmail,
-        department: b.department || '',
-        date: b.bookingDate ? new Date(b.bookingDate).toISOString().split('T')[0] : b.date,
-        startTime: to12HourTime(b.startTime),
-        endTime: to12HourTime(b.endTime),
-        quantity: b.requestedQuantity || b.quantity,
-        purpose: b.purpose,
-        notes: b.notes,
-        status: (b.status ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase() : 'Pending') as BookingStatus,
-        adminNotes: b.adminNotes,
-        location: b.location || 'Campus Facilities',
-        createdAt: b.createdAt || new Date().toISOString(),
-        updatedAt: b.updatedAt || new Date().toISOString(),
-        issuedAt: b.issuedAt,
-        expectedReturnDate: b.expectedReturnDate,
-        actualReturnDate: b.actualReturnDate,
-      }));
-
-      currentState = {
-        ...currentState,
-        bookings: mappedBookings,
-      };
-      saveToStorage();
-      notify();
-    }
-  } catch (err) {
-    console.warn('Backend API not reachable for booking sync', err);
-  }
+  return inFlightBookingSync;
 }
 
 if (typeof window !== 'undefined') {

@@ -84,43 +84,59 @@ function mapApiResourceToFrontend(r: any): Resource {
   };
 }
 
+let inFlightResourceSync: Promise<void> | null = null;
+
 export async function fetchResourcesFromApi(): Promise<void> {
   if (typeof window === 'undefined') return;
-  try {
-    const token = getAuthToken();
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
+  if (inFlightResourceSync) return inFlightResourceSync;
 
-    const res = await fetch(`${API_URL}/resources?limit=100`, { headers });
-    if (!res.ok) return;
-    const json = await res.json();
-    if (json?.data?.resources && Array.isArray(json.data.resources)) {
-      const backendResources: Resource[] = json.data.resources.map(mapApiResourceToFrontend);
-
-      const isDemo = isStoredDemoSession();
-      // For real users, ALWAYS use exact backend array (even if empty []) so mock resources never leak.
-      // For demo accounts, keep mockResources fallback only if backend DB has 0 seeded items.
-      const nextResources =
-        backendResources.length > 0
-          ? backendResources
-          : isDemo
-          ? [...mockResources]
-          : [];
-
-      currentState = {
-        ...currentState,
-        resources: nextResources,
-        isLoading: false,
+  inFlightResourceSync = (async () => {
+    try {
+      const token = getAuthToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
       };
-      notify();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      let res: Response;
+      try {
+        res = await fetch(`${API_URL}/resources?limit=100`, { headers });
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        res = await fetch(`${API_URL}/resources?limit=100`, { headers });
+      }
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json?.data?.resources && Array.isArray(json.data.resources)) {
+        const backendResources: Resource[] = json.data.resources.map(mapApiResourceToFrontend);
+
+        const isDemo = isStoredDemoSession();
+        // For real users, ALWAYS use exact backend array (even if empty []) so mock resources never leak.
+        // For demo accounts, keep mockResources fallback only if backend DB has 0 seeded items.
+        const nextResources =
+          backendResources.length > 0
+            ? backendResources
+            : isDemo
+            ? [...mockResources]
+            : [];
+
+        currentState = {
+          ...currentState,
+          resources: nextResources,
+          isLoading: false,
+        };
+        notify();
+      }
+    } catch {
+      console.info('[ResourceHub] Resource sync deferred: backend API currently unavailable.');
+    } finally {
+      inFlightResourceSync = null;
     }
-  } catch (err) {
-    console.warn('Backend API not reachable for resource sync', err);
-  }
+  })();
+
+  return inFlightResourceSync;
 }
 
 // Automatically sync when running in browser
