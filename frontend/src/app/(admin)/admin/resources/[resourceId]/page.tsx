@@ -34,14 +34,14 @@ export default function AdminResourceDetailPage({
 
   if (!resource) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto">
-        <h2 className="text-lg font-bold text-slate-900">Resource Not Found</h2>
-        <p className="text-xs text-slate-500 mt-1">
-          The requested resource ID does not exist in the catalog.
+      <div className="bg-white rounded-3xl border border-[#E7E8F1] p-12 text-center max-w-lg mx-auto shadow-sm">
+        <h2 className="text-lg font-bold text-[#171B35]">Resource Not Found</h2>
+        <p className="text-xs text-[#737995] mt-1">
+          The requested resource ID does not exist in your campus catalog.
         </p>
         <Link
           href="/admin/resources"
-          className="mt-4 inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold"
+          className="mt-4 inline-block px-5 py-2.5 bg-[#6338E8] hover:bg-[#5228D0] text-white rounded-xl text-xs font-semibold transition"
         >
           &larr; Back to Catalog
         </Link>
@@ -68,13 +68,13 @@ export default function AdminResourceDetailPage({
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center gap-2 text-xs text-slate-500">
-        <Link href="/admin/resources" className="hover:text-blue-600 transition">
+    <div className="max-w-4xl mx-auto space-y-5 pb-10">
+      <div className="flex items-center gap-2 text-xs text-[#737995]">
+        <Link href="/admin/resources" className="hover:text-[#6338E8] font-medium transition">
           &larr; Equipment Catalog
         </Link>
         <span>/</span>
-        <span className="font-semibold text-slate-800">{resource.name}</span>
+        <span className="font-semibold text-[#171B35] truncate">{resource.name}</span>
       </div>
 
       {isEditing ? (
@@ -99,24 +99,26 @@ export default function AdminResourceDetailPage({
       )}
 
       {showDeleteModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">Confirm Deletion</h3>
-            <p className="text-xs text-slate-500">
-              Are you sure you want to permanently delete <strong>{resource.name}</strong>?
+        <div className="fixed inset-0 z-50 bg-[#171A35]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E7E8F1] space-y-4">
+            <h3 className="text-lg font-bold text-[#171B35]">Confirm Deletion</h3>
+            <p className="text-xs text-[#737995] leading-relaxed">
+              Are you sure you want to remove <strong className="text-[#171B35]">{resource.name}</strong> from the campus catalog?
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
+                type="button"
                 onClick={() => setShowDeleteModal(false)}
-                className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold"
+                className="px-4 py-2 border border-[#E7E8F1] hover:bg-[#F5F6FC] text-[#171B35] rounded-xl text-xs font-semibold transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleDelete}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold"
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition cursor-pointer"
               >
-                Delete
+                Delete Resource
               </button>
             </div>
           </div>
