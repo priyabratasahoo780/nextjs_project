@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { resourceStore } from '@/store/resource-store';
-import { bookingStore } from '@/store/booking-store';
+import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
+import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
 import { authStore } from '@/store/auth-store';
-import { Resource, ResourceCategory } from '@/types/resource';
-import { getTodayIsoDate } from '@/lib/utils';
+import { Resource } from '@/types/resource';
+import { getCategoryFallbackImage, getTodayIsoDate } from '@/lib/utils';
 
 interface MatrixSlot {
   slotId: string;
@@ -86,15 +86,9 @@ function getCategoryIcon(catName: string) {
 }
 
 function getAssetCode(resource: Resource): string {
-  const name = resource.name.toLowerCase();
-  const cat = resource.category.toLowerCase();
-  if (name.includes('macbook') || cat.includes('laptop')) return '#LAP-001';
-  if (name.includes('fx3') || cat.includes('camera')) return '#CAM-002';
-  if (cat.includes('projector')) return '#PRJ-003';
-  if (cat.includes('meeting') || cat.includes('room')) return '#ROM-004';
-  if (cat.includes('lab') || cat.includes('microscope')) return '#LAB-005';
-  if (cat.includes('sport')) return '#SPT-006';
-  return `#${resource.id}`;
+  const id = String(resource.id || '').trim();
+  if (!id) return '#ASSET';
+  return id.length <= 10 ? `#${id.toUpperCase()}` : `#${id.slice(-6).toUpperCase()}`;
 }
 
 function getSingularCategory(category: string): string {
@@ -109,6 +103,7 @@ function getSingularCategory(category: string): string {
 }
 
 export default function AvailabilityPage() {
+  const [mounted, setMounted] = useState(false);
   const todayIso = useMemo(() => getTodayIsoDate(), []);
   const [selectedDate, setSelectedDate] = useState(() => getTodayIsoDate());
   const [bookingsTick, setBookingsTick] = useState(0);
@@ -130,6 +125,10 @@ export default function AvailabilityPage() {
   const [bookingStatus, setBookingStatus] = useState<{ success?: string; error?: string } | null>(null);
 
   useEffect(() => {
+    setMounted(true);
+    fetchResourcesFromApi();
+    fetchBookingsFromApi();
+
     const unsubscribe = resourceStore.subscribe(() => {
       setResources(resourceStore.getAll());
     });
@@ -157,12 +156,12 @@ export default function AvailabilityPage() {
 
   const formattedDate = useMemo(() => {
     try {
-      const d = new Date(selectedDate);
-      if (isNaN(d.getTime())) return '20 Nov, 2026';
+      const d = new Date(`${selectedDate}T00:00:00`);
+      if (isNaN(d.getTime())) return selectedDate;
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       return `${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`;
     } catch {
-      return '20 Nov, 2026';
+      return selectedDate;
     }
   }, [selectedDate]);
 
@@ -171,16 +170,6 @@ export default function AvailabilityPage() {
     let list = [...resources];
 
     list.sort((a, b) => {
-      const aIsMac = a.name.toLowerCase().includes('macbook');
-      const bIsMac = b.name.toLowerCase().includes('macbook');
-      if (aIsMac && !bIsMac) return -1;
-      if (!aIsMac && bIsMac) return 1;
-
-      const aIsFx3 = a.name.toLowerCase().includes('fx3');
-      const bIsFx3 = b.name.toLowerCase().includes('fx3');
-      if (aIsFx3 && !bIsFx3) return -1;
-      if (!aIsFx3 && bIsFx3) return 1;
-
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       if (sortBy === 'available') return b.availableQuantity - a.availableQuantity;
       return 0;
@@ -287,18 +276,28 @@ export default function AvailabilityPage() {
     }
   };
 
+  if (!mounted) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-16 bg-white rounded-2xl w-1/3 border border-[#E7E8F1]" />
+        <div className="h-28 bg-white rounded-3xl border border-[#E7E8F1]" />
+        <div className="h-64 bg-white rounded-3xl border border-[#E7E8F1]" />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 font-sans">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-1.5">
-            RESOURCE AVAILABILITY
+          <span className="inline-block px-3 py-1 rounded-full bg-[#EDE9FE] text-[#6338E8] text-[11px] font-bold uppercase tracking-wider mb-2">
+            Resource Availability
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight">
             Check Availability
           </h1>
           <p className="text-xs sm:text-sm text-[#737995] font-normal mt-1">
-            View real-time availability, explore time slots, and make a reservation instantly.
+            View real-time availability, explore time slots, and reserve equipment instantly.
           </p>
         </div>
 
@@ -311,8 +310,8 @@ export default function AvailabilityPage() {
               </svg>
             </div>
             <div>
-              <p className="text-xl font-black text-[#171B35] leading-none">{kpiStats.free}</p>
-              <p className="text-[11px] font-medium text-[#737995] mt-0.5">Free Slots</p>
+              <p className="text-xl font-bold text-[#171B35] tabular-nums leading-none">{kpiStats.free}</p>
+              <p className="text-[11px] font-medium text-[#737995] mt-1">Free Slots</p>
             </div>
           </div>
 
@@ -324,8 +323,8 @@ export default function AvailabilityPage() {
               </svg>
             </div>
             <div>
-              <p className="text-xl font-black text-[#171B35] leading-none">{kpiStats.partial}</p>
-              <p className="text-[11px] font-medium text-[#737995] mt-0.5">Partially Reserved</p>
+              <p className="text-xl font-bold text-[#171B35] tabular-nums leading-none">{kpiStats.partial}</p>
+              <p className="text-[11px] font-medium text-[#737995] mt-1">Partially Reserved</p>
             </div>
           </div>
 
@@ -337,8 +336,8 @@ export default function AvailabilityPage() {
               </svg>
             </div>
             <div>
-              <p className="text-xl font-black text-[#171B35] leading-none">{kpiStats.booked}</p>
-              <p className="text-[11px] font-medium text-[#737995] mt-0.5">Fully Booked</p>
+              <p className="text-xl font-bold text-[#171B35] tabular-nums leading-none">{kpiStats.booked}</p>
+              <p className="text-[11px] font-medium text-[#737995] mt-1">Fully Booked</p>
             </div>
           </div>
         </div>
@@ -469,193 +468,210 @@ export default function AvailabilityPage() {
         </div>
       </div>
 
-      {/* 3. Resource Availability Cards Grid / List (Matching Image 2 & 3) */}
+      {/* 3. Resource Availability Cards List */}
       <div className="space-y-4">
-        {filteredResources.map((res) => {
-          const assetCode = getAssetCode(res);
-          const singularCat = getSingularCategory(res.category);
-          const isMac = res.name.toLowerCase().includes('macbook');
-          const isFx3 = res.name.toLowerCase().includes('fx3');
-
-          // Real inventory numbers
-          const freeCount = res.availableQuantity;
-          const totalCount = res.totalQuantity;
-
-          return (
-            <div
-              key={res.id}
-              className="bg-white rounded-3xl border border-[#E7E8F1] p-5 shadow-2xs hover:shadow-md transition-all duration-200 space-y-4"
+        {filteredResources.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-[#E7E8F1] p-12 text-center shadow-2xs">
+            <div className="w-14 h-14 rounded-2xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center mx-auto mb-3">
+              <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <h3 className="text-base font-bold text-[#171B35]">No Matching Equipment Found</h3>
+            <p className="text-xs text-[#737995] mt-1 max-w-sm mx-auto leading-relaxed">
+              No campus resources match the selected category, location, or search query for {formattedDate}.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('All');
+                setSelectedLocation('All');
+              }}
+              className="mt-4 px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white rounded-xl text-xs font-bold transition cursor-pointer"
             >
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                {/* Left side details */}
-                <div className="flex items-center gap-3.5 min-w-0">
-                  {/* Thumbnail */}
-                  <div className="w-14 h-14 rounded-2xl bg-[#F8F9FD] border border-[#E7E8F1] p-1.5 flex items-center justify-center shrink-0">
-                    {res.imageUrl ? (
+              Reset Availability Filters
+            </button>
+          </div>
+        ) : (
+          filteredResources.map((res) => {
+            const assetCode = getAssetCode(res);
+            const singularCat = getSingularCategory(res.category);
+
+            // Real inventory numbers
+            const freeCount = res.availableQuantity;
+            const totalCount = res.totalQuantity;
+
+            return (
+              <div
+                key={res.id}
+                className="bg-white rounded-3xl border border-[#E7E8F1] p-5 shadow-2xs hover:shadow-md transition-all duration-200 space-y-4"
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  {/* Left side details */}
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {/* Thumbnail */}
+                    <Link
+                      href={`/resources/${res.id}`}
+                      className="w-14 h-14 rounded-2xl bg-[#F8F9FD] border border-[#E7E8F1] overflow-hidden flex items-center justify-center shrink-0"
+                    >
                       <img
-                        src={res.imageUrl}
+                        src={res.imageUrl || getCategoryFallbackImage(res.category, res.name)}
                         alt={res.name}
-                        className="max-h-full max-w-full object-contain"
+                        className="w-full h-full object-cover"
                       />
-                    ) : (
-                      <div className="w-8 h-8 text-slate-300 flex items-center justify-center">
-                        <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    </Link>
+
+                    {/* Metadata & Title */}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[11px] font-bold">
+                          {singularCat}
+                        </span>
+                        <span className="text-[11px] font-mono font-medium text-[#737995]">
+                          {assetCode}
+                        </span>
+                        <div className="flex items-center gap-1 text-xs text-[#737995]">
+                          <svg className="w-3.5 h-3.5 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                          </svg>
+                          <span>{res.location}</span>
+                        </div>
+                      </div>
+
+                      <Link
+                        href={`/resources/${res.id}`}
+                        className="block text-base sm:text-lg font-bold text-[#171B35] hover:text-[#6338E8] tracking-tight mt-1 truncate transition"
+                      >
+                        {res.name}
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Right side controls */}
+                  <div className="flex items-center gap-3 self-end md:self-center shrink-0">
+                    {/* Inventory counter */}
+                    <div className="flex items-center gap-2 pr-1">
+                      <div className="w-7 h-7 rounded-lg bg-[#EDE9FE] text-[#8B5CF6] flex items-center justify-center shrink-0">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                           <polygon points="12 2 2 7 12 12 22 7 12 2" />
                           <polyline points="2 17 12 22 22 17" />
                           <polyline points="2 12 12 17 22 12" />
                         </svg>
                       </div>
-                    )}
-                  </div>
-
-                  {/* Metadata & Title */}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[11px] font-bold">
-                        {singularCat}
-                      </span>
-                      <span className="text-[11px] font-mono font-medium text-[#737995]">
-                        {assetCode}
-                      </span>
-                      <div className="flex items-center gap-1 text-xs text-[#737995]">
-                        <svg className="w-3.5 h-3.5 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span>{res.location}</span>
+                      <div className="text-right">
+                        <p className="text-[10px] text-[#737995] font-medium leading-tight">Inventory</p>
+                        <p className="text-xs font-bold text-[#171B35] tabular-nums">
+                          <span className="text-emerald-600 font-bold">{freeCount}</span> / {totalCount} Free
+                        </p>
                       </div>
                     </div>
 
-                    <h2 className="text-base sm:text-lg font-black text-[#171B35] tracking-tight mt-1 truncate">
-                      {res.name}
-                    </h2>
+                    {/* Book Now Button */}
+                    <Link
+                      href={`/bookings/new?resourceId=${res.id}&date=${selectedDate}`}
+                      className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-sm shadow-[#6338E8]/20 transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                      <span>Book Now</span>
+                    </Link>
+
+                    {/* Resource Specifications Link */}
+                    <Link
+                      href={`/resources/${res.id}`}
+                      title="Inspect specifications & booking rules"
+                      className="w-8 h-8 rounded-xl border border-[#E7E8F1] text-[#737995] hover:text-[#6338E8] hover:border-[#6338E8]/30 hover:bg-[#F5F6FC] flex items-center justify-center transition"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </Link>
                   </div>
                 </div>
 
-                {/* Right side controls */}
-                <div className="flex items-center gap-3 self-end md:self-center shrink-0">
-                  {/* Inventory counter */}
-                  <div className="flex items-center gap-2 pr-1">
-                    <div className="w-7 h-7 rounded-lg bg-[#EDE9FE] text-[#8B5CF6] flex items-center justify-center shrink-0">
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                        <polyline points="2 17 12 22 22 17" />
-                        <polyline points="2 12 12 17 22 12" />
-                      </svg>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-[10px] text-[#737995] font-medium leading-tight">Inventory</p>
-                      <p className="text-xs font-bold text-[#171B35]">
-                        <span className="text-emerald-600 font-extrabold">{freeCount}</span> / {totalCount} Free
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Book Now Button */}
-                  <Link
-                    href={`/bookings/new?resourceId=${res.id}&date=${selectedDate}`}
-                    className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-sm shadow-[#6338E8]/20 transition flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <div className="flex items-center justify-between text-xs pt-2 border-t border-[#E7E8F1]">
+                  <div className="flex items-center gap-1.5 font-semibold text-[#171B35]">
+                    <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
-                    <span>Book Now</span>
-                  </Link>
+                    <span>Available Time Slots &ndash; {formattedDate}</span>
+                  </div>
 
-                  {/* 3-Dots Action Menu */}
-                  <button
-                    type="button"
-                    className="w-8 h-8 rounded-xl border border-[#E7E8F1] text-[#737995] hover:text-[#171B35] hover:bg-slate-50 flex items-center justify-center transition cursor-pointer"
-                  >
-                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E7E8F1]">
-                <div className="flex items-center gap-1.5 font-bold text-[#171B35]">
-                  <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                  <span>Available Time Slots &ndash; {formattedDate}</span>
+                  <div className="hidden sm:flex items-center gap-1.5 text-[#737995] text-[11px] font-medium">
+                    <span>Click any available time slot to book instantly</span>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-[#737995] text-[11px] font-medium">
-                  <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
-                  </svg>
-                  <span>Click any time slot to book instantly</span>
-                </div>
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                  {MATRIX_SLOTS.map((slot) => {
+                    const slotData = getResourceSlotData(res, slot);
+                    const isAvailable = slotData.status === 'available';
+                    const isPartial = slotData.status === 'partial';
+                    const isBooked = slotData.status === 'booked';
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                {MATRIX_SLOTS.map((slot) => {
-                  const slotData = getResourceSlotData(res, slot);
-                  const isAvailable = slotData.status === 'available';
-                  const isPartial = slotData.status === 'partial';
-                  const isBooked = slotData.status === 'booked';
-
-                  return (
-                    <button
-                      key={slot.slotId}
-                      type="button"
-                      disabled={isBooked}
-                      onClick={() => {
-                        if (!isBooked) {
-                          setActiveSlotModal({
-                            resource: res,
-                            startTime: slot.startTime,
-                            endTime: slot.endTime,
-                            slotLabel: slot.label,
-                            remaining: slotData.remaining,
-                          });
-                        }
-                      }}
-                      className={`rounded-2xl p-3 text-left transition-all duration-150 flex flex-col justify-between ${
-                        isAvailable
-                          ? 'bg-[#ECFDF5]/80 border border-[#A7F3D0] hover:border-[#34D399] hover:shadow-xs cursor-pointer'
-                          : isPartial
-                          ? 'bg-[#FFFBEB]/90 border border-[#FDE68A] hover:border-[#FBBF24] hover:shadow-xs cursor-pointer'
-                          : 'bg-[#FEF2F2]/80 border border-[#FECACA] cursor-not-allowed opacity-90'
-                      }`}
-                    >
-                      {/* Slot Time Range */}
-                      <span className="text-xs font-black text-[#171B35] leading-tight">
-                        {slot.label}
-                      </span>
-
-                      {/* Status Row with Dot Indicator */}
-                      <div className="flex items-center gap-1.5 mt-2">
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
-                            isAvailable
-                              ? 'bg-[#10B981]'
-                              : isPartial
-                              ? 'bg-[#F59E0B]'
-                              : 'bg-[#EF4444]'
-                          }`}
-                        />
-                        <span
-                          className={`text-[11px] font-bold ${
-                            isAvailable
-                              ? 'text-[#047857]'
-                              : isPartial
-                              ? 'text-[#D97706]'
-                              : 'text-[#DC2626]'
-                          }`}
-                        >
-                          {slotData.label}
+                    return (
+                      <button
+                        key={slot.slotId}
+                        type="button"
+                        disabled={isBooked}
+                        onClick={() => {
+                          if (!isBooked) {
+                            setActiveSlotModal({
+                              resource: res,
+                              startTime: slot.startTime,
+                              endTime: slot.endTime,
+                              slotLabel: slot.label,
+                              remaining: slotData.remaining,
+                            });
+                          }
+                        }}
+                        className={`rounded-2xl p-3 text-left transition-all duration-150 flex flex-col justify-between ${
+                          isAvailable
+                            ? 'bg-[#ECFDF5]/80 border border-[#A7F3D0] hover:border-[#34D399] hover:shadow-xs cursor-pointer'
+                            : isPartial
+                            ? 'bg-[#FFFBEB]/90 border border-[#FDE68A] hover:border-[#FBBF24] hover:shadow-xs cursor-pointer'
+                            : 'bg-[#FEF2F2]/80 border border-[#FECACA] cursor-not-allowed opacity-90'
+                        }`}
+                      >
+                        {/* Slot Time Range */}
+                        <span className="text-xs font-bold text-[#171B35] tabular-nums leading-tight">
+                          {slot.label}
                         </span>
-                      </div>
-                    </button>
-                  );
-                })}
+
+                        {/* Status Row with Dot Indicator */}
+                        <div className="flex items-center gap-1.5 mt-2">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              isAvailable
+                                ? 'bg-[#10B981]'
+                                : isPartial
+                                ? 'bg-[#F59E0B]'
+                                : 'bg-[#EF4444]'
+                            }`}
+                          />
+                          <span
+                            className={`text-[11px] font-semibold ${
+                              isAvailable
+                                ? 'text-[#047857]'
+                                : isPartial
+                                ? 'text-[#D97706]'
+                                : 'text-[#DC2626]'
+                            }`}
+                          >
+                            {slotData.label}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
 
       {activeSlotModal && (
@@ -667,7 +683,7 @@ export default function AvailabilityPage() {
                 <span className="text-[11px] font-mono font-bold text-[#6338E8] bg-[#EDE9FE] px-2.5 py-0.5 rounded-lg">
                   {getAssetCode(activeSlotModal.resource)}
                 </span>
-                <h3 className="text-lg font-black text-[#171B35] mt-1.5">
+                <h3 className="text-lg font-bold text-[#171B35] mt-1.5">
                   Reserve {activeSlotModal.resource.name}
                 </h3>
                 <p className="text-xs text-[#737995] font-medium mt-0.5">

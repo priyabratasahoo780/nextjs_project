@@ -2,7 +2,7 @@
 
 import { Resource, ResourceFilterParams } from '../types/resource';
 import { mockResources } from '../data/mock-resources';
-import { isDemoAccount } from '../lib/utils';
+import { getCategoryFallbackImage, isDemoAccount } from '../lib/utils';
 import { API_BASE_URL } from '../lib/constants';
 
 const API_URL = API_BASE_URL;
@@ -70,9 +70,7 @@ function mapApiResourceToFrontend(r: any): Resource {
     name: r.name,
     description: r.description,
     category: r.category,
-    imageUrl:
-      r.images?.[0] ||
-      'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+    imageUrl: r.images?.[0] || getCategoryFallbackImage(r.category, r.name),
     location: r.location,
     totalQuantity: totalQty,
     availableQuantity: usable,

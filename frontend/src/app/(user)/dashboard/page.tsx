@@ -10,7 +10,7 @@ import { Resource } from '@/types/resource';
 import { User } from '@/types/user';
 import BookingStatusBadge from '@/components/bookings/booking-status';
 import { CalendarIcon, ClockIcon, MapPinIcon, BookingsIcon } from '@/components/ui/icons';
-import { isDemoAccount } from '@/lib/utils';
+import { getCategoryFallbackImage, isDemoAccount } from '@/lib/utils';
 
 export default function UserDashboardPage() {
   const [mounted, setMounted] = useState(false);
@@ -51,6 +51,7 @@ export default function UserDashboardPage() {
       label: 'My Bookings',
       value: totalBookingsCount,
       desc: 'All reservations created',
+      href: '/bookings',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
           <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -63,6 +64,7 @@ export default function UserDashboardPage() {
       label: 'Pending',
       value: pendingCount,
       desc: 'Awaiting supervisor approval',
+      href: '/bookings?status=Pending',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -75,6 +77,7 @@ export default function UserDashboardPage() {
       label: 'Approved',
       value: approvedCount,
       desc: 'Ready for circulation pickup',
+      href: '/bookings?status=Approved',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -87,6 +90,7 @@ export default function UserDashboardPage() {
       label: 'Completed',
       value: completedCount,
       desc: 'Returned & safely checked-in',
+      href: '/bookings?status=Completed',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -124,17 +128,17 @@ export default function UserDashboardPage() {
 
         <div className="relative z-10">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#6338E8] bg-[#6338E8]/10 px-2.5 py-0.5 rounded-full border border-[#6338E8]/20">
-              Student & Faculty Workspace
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#6338E8] bg-[#6338E8]/10 px-3 py-0.5 rounded-full border border-[#6338E8]/20">
+              Student &amp; Faculty Workspace
             </span>
             {currentUser?.universityName && (
               <span className="text-xs text-[#737995] font-semibold truncate max-w-xs">
-                • {currentUser.universityName}
+                &bull; {currentUser.universityName}
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#171B35] tracking-tight mt-1">
-            Welcome back, <span className="text-[#6338E8]">{displayName}</span>!
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight mt-1.5">
+            Welcome back, <span className="text-[#6338E8]">{displayName}</span>
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#737995] max-w-2xl leading-relaxed">
             Manage your physical equipment loans, browse campus labs and media gear, and verify schedule availability in real-time.
@@ -196,8 +200,7 @@ export default function UserDashboardPage() {
           ? `${resources.length} resource kit(s) enrolled for ${currentUser?.universityName || 'your campus'}. Check live slot availability and reserve ahead for fast clearance.`
           : 'Browse available workstations, studio cameras, and lab instruments for prioritized clearance.';
         const heroImg =
-          featured?.imageUrl ||
-          'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80';
+          featured?.imageUrl || getCategoryFallbackImage(featured?.category, featured?.name);
         const heroBadge = featured?.name || 'Featured Campus Pool';
 
         return (
@@ -206,7 +209,7 @@ export default function UserDashboardPage() {
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 text-[#A5B4FC] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/40">
                 {currentUser?.universityName || 'Featured Campus Pool'}
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+              <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
                 {heroTitle}
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">{heroDesc}</p>
@@ -241,27 +244,29 @@ export default function UserDashboardPage() {
       {/* 4 Statistics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat, i) => (
-          <div
+          <Link
             key={i}
-            className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
+            href={stat.href}
+            className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md hover:border-[#6338E8]/30 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between group"
           >
             <div>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-black text-[#737995] uppercase tracking-widest">
+                <span className="text-[11px] font-semibold text-[#737995] uppercase tracking-wider">
                   {stat.label}
                 </span>
                 <div className={`p-1.5 rounded-xl text-xs font-bold ${stat.bg}`}>
                   {stat.icon}
                 </div>
               </div>
-              <p className={`text-3xl font-black tracking-tight ${stat.color} mt-1`}>
+              <p className={`text-3xl font-bold tracking-tight tabular-nums ${stat.color} mt-1`}>
                 {stat.value}
               </p>
             </div>
-            <p className="text-[11px] font-medium text-[#737995] mt-3 pt-3 border-t border-slate-100">
-              {stat.desc}
+            <p className="text-[11px] font-medium text-[#737995] mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <span>{stat.desc}</span>
+              <span className="text-[#6338E8] opacity-0 group-hover:opacity-100 transition-opacity font-semibold">&rarr;</span>
             </p>
-          </div>
+          </Link>
         ))}
       </div>
 
@@ -387,28 +392,45 @@ export default function UserDashboardPage() {
                 resources.slice(0, 4).map((res) => (
                   <div
                     key={res.id}
-                    className="p-3 rounded-xl border border-[#E7E8F1] hover:border-[#6338E8]/30 transition space-y-1 bg-[#F5F6FC]/40 hover:bg-[#F5F6FC]"
+                    className="p-3 rounded-xl border border-[#E7E8F1] hover:border-[#6338E8]/30 transition bg-[#F8F9FD]/60 hover:bg-[#F5F6FC] flex items-start gap-3"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-[#6338E8] bg-[#6338E8]/10 px-2 py-0.5 rounded border border-[#6338E8]/20">
-                        {res.category}
-                      </span>
-                      <span className="text-[11px] font-mono font-bold text-emerald-600">
-                        {res.availableQuantity} of {res.totalQuantity} Free
-                      </span>
-                    </div>
-                    <h4 className="font-extrabold text-[#171B35] text-xs line-clamp-1 mt-1">{res.name}</h4>
-                    <div className="flex items-center justify-between pt-1 text-xs">
-                      <div className="flex items-center gap-1 text-[11px] text-[#737995] truncate max-w-[130px]">
-                        <MapPinIcon size={11} className="text-[#737995] shrink-0" />
-                        <span className="truncate">{res.location}</span>
+                    <Link
+                      href={`/resources/${res.id}`}
+                      className="w-12 h-12 rounded-xl overflow-hidden border border-[#E7E8F1] bg-white shrink-0"
+                    >
+                      <img
+                        src={res.imageUrl || getCategoryFallbackImage(res.category, res.name)}
+                        alt={res.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </Link>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-semibold text-[#6338E8] bg-[#EDE9FE] px-2 py-0.5 rounded-md truncate">
+                          {res.category}
+                        </span>
+                        <span className="text-[11px] font-mono font-bold text-emerald-600 tabular-nums shrink-0">
+                          {res.availableQuantity}/{res.totalQuantity} Free
+                        </span>
                       </div>
                       <Link
-                        href={`/bookings/new?resourceId=${res.id}`}
-                        className="text-xs font-bold text-[#6338E8] hover:underline"
+                        href={`/resources/${res.id}`}
+                        className="block font-bold text-[#171B35] hover:text-[#6338E8] text-xs line-clamp-1 transition"
                       >
-                        Book Now &rarr;
+                        {res.name}
                       </Link>
+                      <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+                        <div className="flex items-center gap-1 text-[11px] text-[#737995] min-w-0 flex-1">
+                          <MapPinIcon size={11} className="text-[#737995] shrink-0" />
+                          <span className="truncate">{res.location}</span>
+                        </div>
+                        <Link
+                          href={`/bookings/new?resourceId=${res.id}`}
+                          className="text-xs font-bold text-[#6338E8] hover:underline shrink-0"
+                        >
+                          Book &rarr;
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 ))

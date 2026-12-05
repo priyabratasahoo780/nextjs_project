@@ -61,7 +61,7 @@ export async function ensureDemoSeedData(): Promise<void> {
           name: 'Canon EOS 5D Mark IV',
           description: 'Professional full-frame DSLR camera ideal for photography and videography projects.',
           category: 'Cameras',
-          images: [],
+          images: ['https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80'],
           location: 'Media Lab, Building A, Room 101',
           totalQuantity: 10,
           damagedQuantity: 1,
@@ -86,7 +86,7 @@ export async function ensureDemoSeedData(): Promise<void> {
           name: 'MacBook Pro 14-inch M3',
           description: 'High-performance laptop with Apple M3 chip for coding, design, and multimedia projects.',
           category: 'Laptops',
-          images: [],
+          images: ['https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80'],
           location: 'IT Lab, Building B, Room 205',
           totalQuantity: 15,
           damagedQuantity: 0,
@@ -111,7 +111,7 @@ export async function ensureDemoSeedData(): Promise<void> {
           name: 'Epson PowerLite 2250U Projector',
           description: 'Full HD wireless projector for presentations, lectures, and events.',
           category: 'Projectors',
-          images: [],
+          images: ['https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=800&q=80'],
           location: 'AV Storage, Building C, Room 001',
           totalQuantity: 8,
           damagedQuantity: 0,
@@ -136,7 +136,7 @@ export async function ensureDemoSeedData(): Promise<void> {
           name: 'Conference Room Alpha',
           description: 'Fully equipped meeting room for group discussions, seminars, and presentations. Capacity: 20 persons.',
           category: 'Meeting Rooms',
-          images: [],
+          images: ['https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80'],
           location: 'Admin Block, Building D, Room 301',
           totalQuantity: 1,
           damagedQuantity: 0,
@@ -161,7 +161,7 @@ export async function ensureDemoSeedData(): Promise<void> {
           name: 'Digital Oscilloscope Rigol DS1054Z',
           description: 'Four-channel digital oscilloscope for electronics lab experiments and circuit analysis.',
           category: 'Laboratory Equipment',
-          images: [],
+          images: ['https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80'],
           location: 'Electronics Lab, Engineering Block, Room 102',
           totalQuantity: 6,
           damagedQuantity: 0,
@@ -186,7 +186,7 @@ export async function ensureDemoSeedData(): Promise<void> {
           name: 'Basketball (Official Size)',
           description: 'Official size basketball for practice and matches on the indoor/outdoor court.',
           category: 'Sports Equipment',
-          images: [],
+          images: ['https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=800&q=80'],
           location: 'Sports Complex, Main Block',
           totalQuantity: 20,
           damagedQuantity: 2,
@@ -214,6 +214,27 @@ export async function ensureDemoSeedData(): Promise<void> {
         }))
       );
       console.log('Sample demo resources created.');
+  } else {
+    const fallbackImagesByCategory: Record<string, string> = {
+      Cameras: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+      Laptops: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80',
+      Projectors: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=800&q=80',
+      'Meeting Rooms': 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
+      'Laboratory Equipment': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
+      'Sports Equipment': 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=800&q=80',
+    };
+    await Promise.all(
+      Object.entries(fallbackImagesByCategory).map(([category, imgUrl]) =>
+        Resource.updateMany(
+          {
+            universityCode: defaultUniCode,
+            category,
+            $or: [{ images: { $exists: false } }, { images: { $size: 0 } }],
+          },
+          { $set: { images: [imgUrl] } }
+        )
+      )
+    );
   }
 }
 

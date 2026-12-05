@@ -8,6 +8,7 @@ import { Resource, ResourceCategory, ResourceStatus } from '@/types/resource';
 import ResourceGrid from '@/components/resources/resource-grid';
 import ResourceFilters from '@/components/resources/resource-filters';
 import { STANDARD_TIME_OPTIONS } from '@/lib/constants';
+import { getTodayIsoDate, getTomorrowIsoDate } from '@/lib/utils';
 
 export default function ResourcesPage() {
   const [mounted, setMounted] = useState(false);
@@ -19,15 +20,12 @@ export default function ResourcesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [currentPage, setCurrentPage] = useState(1);
+  const [storeTick, setStoreTick] = useState(0);
   const itemsPerPage = 8;
 
   // Quick Reserve Modal State
   const [quickBookResource, setQuickBookResource] = useState<Resource | null>(null);
-  const [quickDate, setQuickDate] = useState(() => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toISOString().split('T')[0];
-  });
+  const [quickDate, setQuickDate] = useState(() => getTomorrowIsoDate());
   const [quickStartTime, setQuickStartTime] = useState('09:00');
   const [quickEndTime, setQuickEndTime] = useState('12:00');
   const [quickQty, setQuickQty] = useState(1);
@@ -49,12 +47,12 @@ export default function ResourcesPage() {
     }
 
     const unsubscribe = resourceStore.subscribe(() => {
-      applyFilters();
+      setStoreTick((t) => t + 1);
     });
     return () => unsubscribe();
   }, []);
 
-  const applyFilters = () => {
+  useEffect(() => {
     const filtered = resourceStore.filterResources({
       category: selectedCategory,
       status: selectedStatus,
@@ -63,10 +61,10 @@ export default function ResourcesPage() {
       sortBy,
     });
     setResources(filtered);
-  };
+  }, [selectedCategory, selectedStatus, selectedLocation, sortBy, searchQuery, storeTick]);
 
   useEffect(() => {
-    applyFilters();
+    setCurrentPage(1);
   }, [selectedCategory, selectedStatus, selectedLocation, sortBy, searchQuery]);
 
   const handleResetFilters = () => {
@@ -130,19 +128,22 @@ export default function ResourcesPage() {
     );
   }
 
-  const paginatedResources = resources.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(resources.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIdx = (safePage - 1) * itemsPerPage;
+  const paginatedResources = resources.slice(startIdx, startIdx + itemsPerPage);
 
   return (
     <div className="space-y-6 font-sans">
-      {/* Header & View Mode Toggle (Image 2 style) */}
+      {/* Header & View Mode Toggle */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#6338E8] bg-[#EDE9FE] px-3 py-1 rounded-lg">
-              CAMPUS INVENTORY
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#6338E8] bg-[#EDE9FE] px-3 py-1 rounded-full">
+              Campus Inventory
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#171B35] tracking-tight mt-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight mt-2">
             Browse Resources
           </h1>
           <p className="text-xs sm:text-sm text-[#737995] mt-1">
@@ -186,7 +187,7 @@ export default function ResourcesPage() {
       {/* Fleet Metric Strip (Image 2 style) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Assets */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -194,17 +195,17 @@ export default function ResourcesPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Total Assets</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{totalAssetsCount}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Total Units</p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight tabular-nums mt-0.5">{totalAssetsCount}</p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 font-extrabold text-[11px] border border-emerald-200 self-start mt-0.5">
-            ↑ +12%
+          <span className="px-2.5 py-1 rounded-full bg-[#EDE9FE] text-[#6338E8] font-semibold text-[11px] self-start mt-0.5 tabular-nums">
+            {allStoreResources.length} Kits
           </span>
         </div>
 
         {/* Card 2: Available Now */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -212,17 +213,17 @@ export default function ResourcesPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Available Now</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{availableNowCount}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Available Now</p>
+              <p className="text-2xl sm:text-3xl font-bold text-emerald-600 tracking-tight tabular-nums mt-0.5">{availableNowCount}</p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 font-extrabold text-[11px] border border-emerald-200 self-start mt-0.5">
-            LIVE
+          <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[11px] border border-emerald-200 self-start mt-0.5">
+            Ready
           </span>
         </div>
 
         {/* Card 3: In Active Use */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -230,31 +231,31 @@ export default function ResourcesPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">In Active Use</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{inUseCount}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">In Active Use</p>
+              <p className="text-2xl sm:text-3xl font-bold text-amber-600 tracking-tight tabular-nums mt-0.5">{inUseCount}</p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-600 font-extrabold text-[11px] border border-amber-200 self-start mt-0.5">
-            LOAN
+          <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold text-[11px] border border-amber-200 self-start mt-0.5">
+            Checked Out
           </span>
         </div>
 
         {/* Card 4: Reserved / Maint. */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-purple-50 text-[#8B5CF6] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-purple-50 text-[#7C3AED] flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Reserved / Maint.</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{maintenanceCount}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Maintenance</p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight tabular-nums mt-0.5">{maintenanceCount}</p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-purple-50 text-[#8B5CF6] font-extrabold text-[11px] border border-purple-200 self-start mt-0.5">
-            HOLD
+          <span className="px-2.5 py-1 rounded-full bg-purple-50 text-[#7C3AED] font-semibold text-[11px] border border-purple-200 self-start mt-0.5">
+            Hold
           </span>
         </div>
       </div>
@@ -277,8 +278,11 @@ export default function ResourcesPage() {
       {/* Results Header */}
       <div className="flex items-center justify-between text-xs text-[#737995] font-semibold px-1">
         <span>
-          Showing <strong className="text-[#171B35]">{resources.length > 0 ? 1 : 0} – {paginatedResources.length}</strong> of{' '}
-          <strong className="text-[#171B35]">{resources.length}</strong> resources
+          Showing{' '}
+          <strong className="text-[#171B35] tabular-nums">
+            {resources.length > 0 ? startIdx + 1 : 0} &ndash; {startIdx + paginatedResources.length}
+          </strong>{' '}
+          of <strong className="text-[#171B35] tabular-nums">{resources.length}</strong> resources
         </span>
       </div>
 
@@ -371,55 +375,46 @@ export default function ResourcesPage() {
         </div>
       )}
 
-      <div className="pt-6 pb-2 flex items-center justify-end gap-1.5 text-xs font-bold select-none">
-        <button
-          type="button"
-          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-          disabled={currentPage === 1}
-          className="w-8 h-8 rounded-xl border border-[#E7E8F1] bg-white text-[#737995] hover:text-[#171B35] hover:border-slate-300 flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
-          title="Previous page"
-        >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-        {[1, 2, 3, 4, 5].map((pageNum) => (
+      {totalPages > 1 && (
+        <div className="pt-6 pb-2 flex items-center justify-end gap-1.5 text-xs font-bold select-none">
           <button
-            key={pageNum}
             type="button"
-            onClick={() => setCurrentPage(pageNum)}
-            className={`w-8 h-8 rounded-xl flex items-center justify-center transition font-extrabold cursor-pointer ${
-              currentPage === pageNum
-                ? 'bg-[#6338E8] text-white shadow-xs shadow-[#6338E8]/30'
-                : 'bg-white hover:bg-slate-100 text-[#171B35]'
-            }`}
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            disabled={safePage === 1}
+            className="w-8 h-8 rounded-xl border border-[#E7E8F1] bg-white text-[#737995] hover:text-[#171B35] hover:border-slate-300 flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
+            title="Previous page"
           >
-            {pageNum}
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+            </svg>
           </button>
-        ))}
-        <span className="px-1 text-slate-400 font-bold">...</span>
-        <button
-          type="button"
-          onClick={() => setCurrentPage(11)}
-          className={`w-8 h-8 rounded-xl flex items-center justify-center transition font-extrabold cursor-pointer ${
-            currentPage === 11
-              ? 'bg-[#6338E8] text-white shadow-xs shadow-[#6338E8]/30'
-              : 'bg-white hover:bg-slate-100 text-[#171B35]'
-          }`}
-        >
-          11
-        </button>
-        <button
-          type="button"
-          onClick={() => setCurrentPage((p) => Math.min(11, p + 1))}
-          className="w-8 h-8 rounded-xl border border-[#E7E8F1] bg-white text-[#737995] hover:text-[#171B35] hover:border-slate-300 flex items-center justify-center transition cursor-pointer shadow-2xs"
-          title="Next page"
-        >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
-      </div>
+          {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+            <button
+              key={pageNum}
+              type="button"
+              onClick={() => setCurrentPage(pageNum)}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center transition font-bold tabular-nums cursor-pointer ${
+                safePage === pageNum
+                  ? 'bg-[#6338E8] text-white shadow-xs shadow-[#6338E8]/30'
+                  : 'bg-white border border-[#E7E8F1] hover:bg-slate-50 text-[#171B35]'
+              }`}
+            >
+              {pageNum}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            disabled={safePage === totalPages}
+            className="w-8 h-8 rounded-xl border border-[#E7E8F1] bg-white text-[#737995] hover:text-[#171B35] hover:border-slate-300 flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
+            title="Next page"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      )}
 
       {/* Quick Reserve Modal */}
       {quickBookResource && (

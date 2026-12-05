@@ -27,6 +27,14 @@ export default function BookingsPage() {
     setMounted(true);
     fetchBookingsFromApi();
 
+    if (typeof window !== 'undefined') {
+      const statusParam = new URLSearchParams(window.location.search).get('status');
+      const allowed: (BookingStatus | 'All')[] = ['All', 'Pending', 'Approved', 'Rejected', 'Cancelled', 'Completed'];
+      if (statusParam && allowed.includes(statusParam as BookingStatus | 'All')) {
+        setStatusFilter(statusParam as BookingStatus | 'All');
+      }
+    }
+
     const unsubscribe = bookingStore.subscribe(() => {
       setBookings(bookingStore.getAll());
     });
@@ -47,7 +55,11 @@ export default function BookingsPage() {
     setCancellingBooking(null);
   };
 
-  // Dynamic Real Metrics from Actual User Reservations
+  const now = new Date();
+  const thisMonthCount = bookings.filter((b) => {
+    const d = new Date(b.createdAt);
+    return !isNaN(d.getTime()) && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  }).length;
   const totalCount = bookings.length;
   const pendingCount = bookings.filter((b) => b.status === 'Pending').length;
   const approvedCount = bookings.filter((b) => b.status === 'Approved').length;
@@ -106,11 +118,11 @@ export default function BookingsPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#6338E8] bg-[#EDE9FE] px-3 py-1 rounded-lg">
-              CIRCULATION MANAGEMENT
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#6338E8] bg-[#EDE9FE] px-3 py-1 rounded-full">
+              Circulation Management
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#171B35] tracking-tight mt-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight mt-2">
             My Reservations & History
           </h1>
           <p className="text-xs sm:text-sm text-[#737995] mt-1">
@@ -162,10 +174,16 @@ export default function BookingsPage() {
         </div>
       </div>
 
-      {/* 4 Fleet KPI Cards (Matching Image 2 values and styling) */}
+      {/* 4 Fleet KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Bookings */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('All')}
+          className={`text-left bg-white p-5 rounded-2xl border shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between cursor-pointer ${
+            statusFilter === 'All' ? 'border-[#6338E8]/40 ring-1 ring-[#6338E8]/15' : 'border-[#E7E8F1]'
+          }`}
+        >
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -173,33 +191,46 @@ export default function BookingsPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Total Bookings</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{totalCount}</p>
-              <p className="text-[11px] font-bold text-emerald-600 mt-0.5 flex items-center gap-1">
-                <span>↑</span> +3 this month
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Total Bookings</p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight tabular-nums mt-0.5">{totalCount}</p>
+              <p className="text-[11px] font-medium text-[#737995] mt-0.5">
+                {thisMonthCount > 0 ? `${thisMonthCount} booked this month` : 'No requests yet'}
               </p>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 2: Pending */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('Pending')}
+          className={`text-left bg-white p-5 rounded-2xl border shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between cursor-pointer ${
+            statusFilter === 'Pending' ? 'border-amber-400 ring-1 ring-amber-400/20' : 'border-[#E7E8F1]'
+          }`}
+        >
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center shrink-0">
-              <svg className="w-5 h-5 text-amber-500 fill-amber-500" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M6 2h12v4.5l-4 3.5 4 3.5V22H6v-8.5l4-3.5-4-3.5V2z" />
+            <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="9" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Pending</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{pendingCount}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Pending</p>
+              <p className="text-2xl sm:text-3xl font-bold text-amber-600 tracking-tight tabular-nums mt-0.5">{pendingCount}</p>
               <p className="text-[11px] text-[#737995] font-medium mt-0.5">Awaiting approval</p>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 3: Approved */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('Approved')}
+          className={`text-left bg-white p-5 rounded-2xl border shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between cursor-pointer ${
+            statusFilter === 'Approved' ? 'border-emerald-400 ring-1 ring-emerald-400/20' : 'border-[#E7E8F1]'
+          }`}
+        >
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -207,28 +238,34 @@ export default function BookingsPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Approved</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{approvedCount}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Approved</p>
+              <p className="text-2xl sm:text-3xl font-bold text-emerald-600 tracking-tight tabular-nums mt-0.5">{approvedCount}</p>
               <p className="text-[11px] text-[#737995] font-medium mt-0.5">Ready for collection</p>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 4: Completed */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('Completed')}
+          className={`text-left bg-white p-5 rounded-2xl border shadow-2xs hover:shadow-md transition-all duration-200 flex items-center justify-between cursor-pointer ${
+            statusFilter === 'Completed' ? 'border-purple-400 ring-1 ring-purple-400/20' : 'border-[#E7E8F1]'
+          }`}
+        >
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-purple-50 text-[#8B5CF6] flex items-center justify-center shrink-0">
-              <svg className="w-5 h-5 text-[#8B5CF6] fill-[#8B5CF6]" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M4 2v20h2v-6h14l-3-6 3-6H6V2H4z" />
+            <div className="w-11 h-11 rounded-2xl bg-purple-50 text-[#7C3AED] flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Completed</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{completedCount}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Completed</p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#6338E8] tracking-tight tabular-nums mt-0.5">{completedCount}</p>
               <p className="text-[11px] text-[#737995] font-medium mt-0.5">Returned & checked-in</p>
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       <BookingFilters
@@ -262,21 +299,25 @@ export default function BookingsPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           </div>
-          <h3 className="text-base font-extrabold text-[#171B35]">No Reservations Found</h3>
+          <h3 className="text-base font-bold text-[#171B35]">No Reservations Found</h3>
           <p className="text-xs text-[#737995] mt-1 max-w-sm mx-auto leading-relaxed">
-            You have no bookings matching the selected criteria. Try resetting filters or submit a new reservation request.
+            {totalCount === 0
+              ? 'You have not created any campus resource reservations yet. Browse equipment kits to request your first slot.'
+              : 'No reservations match your selected filters. Try resetting filters or submitting a new booking.'}
           </p>
           <div className="flex items-center justify-center gap-3 mt-4">
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="px-4 py-2 border border-[#E7E8F1] rounded-xl text-xs font-bold text-[#737995] hover:bg-[#F5F6FC]"
-            >
-              Reset Filters
-            </button>
+            {totalCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="px-4 py-2 border border-[#E7E8F1] rounded-xl text-xs font-bold text-[#737995] hover:bg-[#F5F6FC] cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
             <Link
               href="/bookings/new"
-              className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white rounded-xl text-xs font-bold shadow-xs hover:opacity-95"
+              className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white rounded-xl text-xs font-bold shadow-xs transition"
             >
               + Create Booking
             </Link>
