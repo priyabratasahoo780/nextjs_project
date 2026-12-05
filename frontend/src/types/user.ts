@@ -7,6 +7,7 @@ export interface User {
   role: UserRole;
   department: string;
   studentOrEmployeeId?: string;
+  phone?: string;
   phoneNumber?: string;
   avatarUrl?: string;
   profileImage?: string;

@@ -230,14 +230,29 @@ export const getMe = async (req: IAuthRequest, res: Response, next: NextFunction
 
 export const updateMe = async (req: IAuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { name, profileImage } = req.body;
-    const updateData: { name?: string; profileImage?: string } = {};
+    const { name, profileImage, department, phone, studentOrEmployeeId } = req.body;
+    const updateData: {
+      name?: string;
+      profileImage?: string;
+      department?: string;
+      phone?: string;
+      studentOrEmployeeId?: string;
+    } = {};
 
     if (name && typeof name === 'string' && name.trim()) {
       updateData.name = name.trim();
     }
     if (profileImage !== undefined) {
       updateData.profileImage = profileImage;
+    }
+    if (department !== undefined && typeof department === 'string') {
+      updateData.department = department.trim();
+    }
+    if (phone !== undefined && typeof phone === 'string') {
+      updateData.phone = phone.trim();
+    }
+    if (studentOrEmployeeId !== undefined && typeof studentOrEmployeeId === 'string') {
+      updateData.studentOrEmployeeId = studentOrEmployeeId.trim();
     }
 
     const user = await User.findByIdAndUpdate(req.user!.id, updateData, { new: true });

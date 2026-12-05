@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { authStore } from '@/store/auth-store';
 import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
-import { isDemoAccount } from '@/lib/utils';
+import { getTodayIsoDate, isDemoAccount } from '@/lib/utils';
 
 interface NotificationItem {
   id: string;
@@ -119,49 +119,164 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
+interface NotificationPrefs {
+  emailAlerts: boolean;
+  dueReminders: boolean;
+  systemAnnouncements: boolean;
+}
+
+interface StoredNotifState {
+  readIds: string[];
+  dismissedIds: string[];
+  prefs: NotificationPrefs;
+}
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  emailAlerts: true,
+  dueReminders: true,
+  systemAnnouncements: true,
+};
+
+function loadNotifState(userKey: string): StoredNotifState {
+  if (typeof window === 'undefined') {
+    return { readIds: [], dismissedIds: [], prefs: DEFAULT_PREFS };
+  }
+  try {
+    const raw = localStorage.getItem(`resourcehub_notif_state_${userKey}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        readIds: Array.isArray(parsed.readIds) ? parsed.readIds : [],
+        dismissedIds: Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : [],
+        prefs: { ...DEFAULT_PREFS, ...(parsed.prefs || {}) },
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { readIds: [], dismissedIds: [], prefs: DEFAULT_PREFS };
+}
+
+function saveNotifState(userKey: string, state: StoredNotifState) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(`resourcehub_notif_state_${userKey}`, JSON.stringify(state));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
-    isDemoAccount(authStore.getState().user?.email) ? INITIAL_NOTIFICATIONS : []
-  );
+  const [mounted, setMounted] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [readIds, setReadIds] = useState<string[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const [dueReminders, setDueReminders] = useState(true);
+  const [systemAnnouncements, setSystemAnnouncements] = useState(true);
+  const [prefsSavedBanner, setPrefsSavedBanner] = useState(false);
+
+  const [filterTab, setFilterTab] = useState<'all' | 'unread' | 'reservations' | 'reminders' | 'announcements'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'priority'>('newest');
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+
+  const getUserStorageKey = () => {
+    const user = authStore.getState().user;
+    return user?.id || user?.email || 'guest';
+  };
 
   useEffect(() => {
+    setMounted(true);
+    const key = getUserStorageKey();
+    const saved = loadNotifState(key);
+    setReadIds(saved.readIds);
+    setDismissedIds(saved.dismissedIds);
+    setEmailAlerts(saved.prefs.emailAlerts);
+    setDueReminders(saved.prefs.dueReminders);
+    setSystemAnnouncements(saved.prefs.systemAnnouncements);
+
     fetchBookingsFromApi();
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
 
     const syncRealNotifications = () => {
       const user = authStore.getState().user;
+      const key = user?.id || user?.email || 'guest';
+      const saved = loadNotifState(key);
+      const readSet = new Set(saved.readIds);
+      const dismissedSet = new Set(saved.dismissedIds);
+
       if (isDemoAccount(user?.email)) {
-        setNotifications(INITIAL_NOTIFICATIONS);
+        const list = INITIAL_NOTIFICATIONS.filter((n) => !dismissedSet.has(n.id)).map((n) => ({
+          ...n,
+          read: n.read || readSet.has(n.id),
+        }));
+        setNotifications(list);
         return;
       }
 
+      const todayIso = getTodayIsoDate();
       const myBookings = bookingStore.getAll().filter(
         (b) => !user || b.userId === user.id || b.userEmail?.toLowerCase() === user.email?.toLowerCase()
       );
 
-      const derived: NotificationItem[] = myBookings.map((b) => ({
-        id: `notif-bk-${b.id}`,
-        type: b.status === 'Approved' ? 'approval' : 'status',
-        title:
-          b.status === 'Approved'
-            ? `Reservation Approved: ${b.resourceName}`
-            : b.status === 'Rejected'
-            ? `Reservation Declined: ${b.resourceName}`
-            : b.status === 'Completed'
-            ? `Equipment Returned: ${b.resourceName}`
-            : b.status === 'Cancelled'
-            ? `Reservation Cancelled: ${b.resourceName}`
-            : `Reservation Submitted: ${b.resourceName}`,
-        message: `${b.resourceName} (${b.bookingReference}) scheduled for ${b.date} (${b.startTime} - ${b.endTime}).${
-          b.adminNotes ? ` Note: ${b.adminNotes}` : ''
-        }`,
-        reference: b.bookingReference,
-        resourceName: b.resourceName,
-        timestamp: b.updatedAt ? b.updatedAt.split('T')[0] : b.date,
-        read: false,
-        priority: b.status === 'Approved' || b.status === 'Rejected' ? 'high' : 'normal',
-        actionUrl: `/bookings/${b.id}`,
-        actionLabel: 'View Booking Details',
-      }));
+      const derived: NotificationItem[] = [];
+
+      myBookings.forEach((b) => {
+        const baseId = `notif-bk-${b.id}-${b.status}`;
+        if (!dismissedSet.has(baseId)) {
+          derived.push({
+            id: baseId,
+            type: b.status === 'Approved' ? 'approval' : 'status',
+            title:
+              b.status === 'Approved'
+                ? `Reservation Approved: ${b.resourceName}`
+                : b.status === 'Rejected'
+                ? `Reservation Declined: ${b.resourceName}`
+                : b.status === 'Completed'
+                ? `Equipment Returned: ${b.resourceName}`
+                : b.status === 'Cancelled'
+                ? `Reservation Cancelled: ${b.resourceName}`
+                : `Reservation Submitted: ${b.resourceName}`,
+            message: `${b.resourceName} (${b.bookingReference}) scheduled for ${b.date} (${b.startTime} - ${b.endTime}).${
+              b.adminNotes ? ` Note: ${b.adminNotes}` : ''
+            }`,
+            reference: b.bookingReference,
+            resourceName: b.resourceName,
+            timestamp: b.updatedAt ? b.updatedAt.split('T')[0] : b.date,
+            read: readSet.has(baseId),
+            priority: b.status === 'Approved' || b.status === 'Rejected' ? 'high' : 'normal',
+            actionUrl: `/bookings/${b.id}`,
+            actionLabel: 'View Booking Details',
+          });
+        }
+
+        if (saved.prefs.dueReminders && b.status === 'Approved' && b.date >= todayIso) {
+          const remId = `notif-rem-${b.id}`;
+          if (!dismissedSet.has(remId)) {
+            derived.push({
+              id: remId,
+              type: 'reminder',
+              title:
+                b.date === todayIso
+                  ? `Scheduled Pickup / Return Today: ${b.resourceName}`
+                  : `Upcoming Approved Slot: ${b.resourceName}`,
+              message: `Bring your university ID to collect ${b.resourceName} (${b.bookingReference}) on ${b.date} from ${b.startTime} to ${b.endTime}.`,
+              reference: b.bookingReference,
+              resourceName: b.resourceName,
+              timestamp: b.date,
+              read: readSet.has(remId),
+              priority: b.date === todayIso ? 'high' : 'normal',
+              actionUrl: `/bookings/${b.id}`,
+              actionLabel: 'Open Pass',
+            });
+          }
+        }
+      });
 
       setNotifications(derived);
     };
@@ -173,17 +288,7 @@ export default function NotificationsPage() {
       unsubA();
       unsubB();
     };
-  }, []);
-  const [filterTab, setFilterTab] = useState<'all' | 'unread' | 'reservations' | 'reminders' | 'announcements'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [sortBy, setSortBy] = useState<'newest' | 'priority'>('newest');
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
-
-  // Preference Toggles
-  const [emailAlerts, setEmailAlerts] = useState(true);
-  const [dueReminders, setDueReminders] = useState(true);
-  const [systemAnnouncements, setSystemAnnouncements] = useState(true);
+  }, [mounted, dueReminders, readIds, dismissedIds]);
 
   // Counts
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
@@ -193,19 +298,57 @@ export default function NotificationsPage() {
 
   // Mark all as read
   const handleMarkAllRead = () => {
+    const key = getUserStorageKey();
+    const allIds = Array.from(new Set([...readIds, ...notifications.map((n) => n.id)]));
+    setReadIds(allIds);
+    saveNotifState(key, {
+      readIds: allIds,
+      dismissedIds,
+      prefs: { emailAlerts, dueReminders, systemAnnouncements },
+    });
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
   // Toggle single notification read
   const handleToggleRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: !n.read } : n))
-    );
+    const key = getUserStorageKey();
+    const target = notifications.find((n) => n.id === id);
+    const nextRead = !(target?.read ?? false);
+    const nextReadIds = nextRead
+      ? Array.from(new Set([...readIds, id]))
+      : readIds.filter((item) => item !== id);
+    setReadIds(nextReadIds);
+    saveNotifState(key, {
+      readIds: nextReadIds,
+      dismissedIds,
+      prefs: { emailAlerts, dueReminders, systemAnnouncements },
+    });
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: nextRead } : n)));
   };
 
   // Dismiss single notification
   const handleDismiss = (id: string) => {
+    const key = getUserStorageKey();
+    const nextDismissed = Array.from(new Set([...dismissedIds, id]));
+    setDismissedIds(nextDismissed);
+    saveNotifState(key, {
+      readIds,
+      dismissedIds: nextDismissed,
+      prefs: { emailAlerts, dueReminders, systemAnnouncements },
+    });
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  const handleSavePreferences = () => {
+    const key = getUserStorageKey();
+    saveNotifState(key, {
+      readIds,
+      dismissedIds,
+      prefs: { emailAlerts, dueReminders, systemAnnouncements },
+    });
+    setShowSettingsModal(false);
+    setPrefsSavedBanner(true);
+    setTimeout(() => setPrefsSavedBanner(false), 3000);
   };
 
   // Filtered & Sorted notifications list
@@ -316,14 +459,29 @@ export default function NotificationsPage() {
     }
   };
 
+  if (!mounted) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-14 bg-white rounded-2xl w-1/3 border border-[#E7E8F1]" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="h-24 bg-white rounded-2xl border border-[#E7E8F1]" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const hasFilters = filterTab !== 'all' || typeFilter !== 'all' || Boolean(searchQuery.trim());
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-1.5">
-            ACTIVITY & ALERTS
+          <span className="inline-block px-3 py-1 rounded-full bg-[#EDE9FE] text-[#6338E8] text-[11px] font-bold uppercase tracking-wider mb-2">
+            Activity &amp; Alerts
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight">
             Notifications Center
           </h1>
           <p className="text-xs sm:text-sm text-[#737995] font-normal mt-1">
@@ -337,7 +495,7 @@ export default function NotificationsPage() {
             type="button"
             onClick={handleMarkAllRead}
             disabled={unreadCount === 0}
-            className="px-3.5 py-2 border border-[#E7E8F1] hover:border-[#6338E8] disabled:opacity-40 text-xs font-bold text-[#171B35] hover:text-[#6338E8] rounded-xl bg-white shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 border border-[#E7E8F1] hover:border-[#6338E8] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold text-[#171B35] hover:text-[#6338E8] rounded-xl bg-white shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -348,7 +506,7 @@ export default function NotificationsPage() {
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}
-            className="px-3.5 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-sm shadow-[#6338E8]/20 transition flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-sm shadow-[#6338E8]/20 transition flex items-center gap-1.5 cursor-pointer"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -359,9 +517,24 @@ export default function NotificationsPage() {
         </div>
       </div>
 
+      {prefsSavedBanner && (
+        <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs font-bold flex items-center gap-2.5 shadow-2xs animate-in fade-in">
+          <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <span>Notification preferences updated cleanly.</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Alerts */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setFilterTab('all')}
+          className={`text-left bg-white p-5 rounded-2xl border shadow-2xs hover:shadow-md transition-all flex items-center justify-between cursor-pointer ${
+            filterTab === 'all' ? 'border-[#6338E8]/40 ring-1 ring-[#6338E8]/15' : 'border-[#E7E8F1]'
+          }`}
+        >
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -369,15 +542,21 @@ export default function NotificationsPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Total Alerts</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{totalCount}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Total Alerts</p>
+              <p className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight tabular-nums mt-0.5">{totalCount}</p>
               <p className="text-[11px] text-[#737995] font-medium mt-0.5">All activity records</p>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 2: Unread (Action Required) */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setFilterTab('unread')}
+          className={`text-left bg-white p-5 rounded-2xl border shadow-2xs hover:shadow-md transition-all flex items-center justify-between cursor-pointer ${
+            filterTab === 'unread' ? 'border-amber-400 ring-1 ring-amber-400/20' : 'border-[#E7E8F1]'
+          }`}
+        >
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -387,15 +566,21 @@ export default function NotificationsPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Unread</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{unreadCount}</p>
-              <p className="text-[11px] font-bold text-amber-600 mt-0.5">Requires attention</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Unread</p>
+              <p className="text-2xl sm:text-3xl font-bold text-amber-600 tracking-tight tabular-nums mt-0.5">{unreadCount}</p>
+              <p className="text-[11px] font-medium text-[#737995] mt-0.5">Requires attention</p>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 3: Approvals & Ready */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setFilterTab('reservations')}
+          className={`text-left bg-white p-5 rounded-2xl border shadow-2xs hover:shadow-md transition-all flex items-center justify-between cursor-pointer ${
+            filterTab === 'reservations' ? 'border-emerald-400 ring-1 ring-emerald-400/20' : 'border-[#E7E8F1]'
+          }`}
+        >
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -403,15 +588,21 @@ export default function NotificationsPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Ready to Collect</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{approvalsCount}</p>
-              <p className="text-[11px] text-emerald-600 font-bold mt-0.5">Cleared for checkout</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Ready to Collect</p>
+              <p className="text-2xl sm:text-3xl font-bold text-emerald-600 tracking-tight tabular-nums mt-0.5">{approvalsCount}</p>
+              <p className="text-[11px] text-[#737995] font-medium mt-0.5">Cleared for checkout</p>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Card 4: System Announcements */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-md transition-all flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setFilterTab('announcements')}
+          className={`text-left bg-white p-5 rounded-2xl border shadow-2xs hover:shadow-md transition-all flex items-center justify-between cursor-pointer ${
+            filterTab === 'announcements' ? 'border-blue-400 ring-1 ring-blue-400/20' : 'border-[#E7E8F1]'
+          }`}
+        >
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -419,12 +610,12 @@ export default function NotificationsPage() {
               </svg>
             </div>
             <div>
-              <p className="text-[11px] font-bold text-[#737995]">Announcements</p>
-              <p className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight mt-0.5">{broadcastsCount}</p>
-              <p className="text-[11px] text-blue-600 font-medium mt-0.5">Facilities updates</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#737995]">Announcements</p>
+              <p className="text-2xl sm:text-3xl font-bold text-blue-600 tracking-tight tabular-nums mt-0.5">{broadcastsCount}</p>
+              <p className="text-[11px] text-[#737995] font-medium mt-0.5">Facilities updates</p>
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* 3. Filter Toolbar & Search Card */}
@@ -578,15 +769,49 @@ export default function NotificationsPage() {
       <div className="space-y-3">
         {filteredNotifications.length === 0 ? (
           <div className="bg-white rounded-3xl border border-[#E7E8F1] p-12 text-center shadow-2xs">
-            <div className="w-14 h-14 rounded-2xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center mx-auto mb-3">
+            <div className="w-14 h-14 rounded-2xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center mx-auto mb-3.5">
               <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
               </svg>
             </div>
-            <h3 className="text-base font-extrabold text-[#171B35]">No Notifications Found</h3>
-            <p className="text-xs text-[#737995] mt-1 max-w-sm mx-auto leading-relaxed">
-              You are all caught up! There are no notifications matching your selected criteria.
+            <h3 className="text-base font-bold text-[#171B35]">
+              {hasFilters ? 'No Matching Notifications' : 'You Are All Caught Up'}
+            </h3>
+            <p className="text-xs text-[#737995] mt-1.5 max-w-sm mx-auto leading-relaxed">
+              {hasFilters
+                ? 'No notifications match your active filters or search query. Reset filters to view all alerts.'
+                : 'Booking approvals, due-time reminders, and campus broadcast updates will appear here automatically once you reserve equipment.'}
             </p>
+            <div className="flex items-center justify-center gap-3 mt-5">
+              {hasFilters ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterTab('all');
+                    setTypeFilter('all');
+                    setSearchQuery('');
+                  }}
+                  className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Reset Alert Filters
+                </button>
+              ) : (
+                <>
+                  <Link
+                    href="/resources"
+                    className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white rounded-xl text-xs font-bold shadow-xs transition"
+                  >
+                    Browse Equipment
+                  </Link>
+                  <Link
+                    href="/availability"
+                    className="px-4 py-2 border border-[#E7E8F1] hover:bg-[#F5F6FC] text-[#171B35] rounded-xl text-xs font-bold transition"
+                  >
+                    Check Availability
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
         ) : (
           filteredNotifications.map((n) => (
@@ -622,7 +847,7 @@ export default function NotificationsPage() {
                     <span className="text-xs text-[#737995] font-medium">{n.timestamp}</span>
                   </div>
 
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#171B35] leading-snug">
+                  <h3 className="text-sm sm:text-base font-bold text-[#171B35] leading-snug">
                     {n.title}
                   </h3>
                   <p className="text-xs text-[#737995] leading-relaxed">
@@ -677,14 +902,17 @@ export default function NotificationsPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                   </svg>
                 </div>
-                <h3 className="text-base font-black text-[#171B35]">Alert Preferences</h3>
+                <h3 className="text-base font-bold text-[#171B35]">Alert Preferences</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
+                aria-label="Close preferences"
                 className="w-8 h-8 rounded-xl border border-[#E7E8F1] text-[#737995] hover:text-[#171B35] hover:bg-slate-50 flex items-center justify-center transition cursor-pointer"
               >
-                ✕
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
@@ -729,10 +957,17 @@ export default function NotificationsPage() {
               </label>
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-[#E7E8F1]">
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E7E8F1]">
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
+                className="px-4 py-2 border border-[#E7E8F1] text-[#737995] hover:text-[#171B35] text-xs font-bold rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSavePreferences}
                 className="px-5 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer"
               >
                 Save Preferences

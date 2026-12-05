@@ -66,7 +66,13 @@ export const authApiService = {
     return apiRequest<ApiUser>('/auth/me');
   },
 
-  async updateMe(data: { name?: string; profileImage?: string }): Promise<ApiUser> {
+  async updateMe(data: {
+    name?: string;
+    profileImage?: string;
+    department?: string;
+    phone?: string;
+    studentOrEmployeeId?: string;
+  }): Promise<ApiUser> {
     return apiRequest<ApiUser>('/auth/me', {
       method: 'PATCH',
       body: data,

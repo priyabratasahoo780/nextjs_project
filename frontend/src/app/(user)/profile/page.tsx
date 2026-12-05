@@ -4,13 +4,18 @@ import React, { useState, useEffect, useRef } from 'react';
 import { authStore } from '@/store/auth-store';
 import { authApiService } from '@/services/auth-api-service';
 import { changePasswordSchema, validateWithZod } from '@/lib/validations';
+import { isDemoAccount } from '@/lib/utils';
 import { User } from '@/types/user';
 
 export default function ProfilePage() {
+  const [mounted, setMounted] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [university, setUniversity] = useState('');
+  const [department, setDepartment] = useState('');
+  const [phone, setPhone] = useState('');
+  const [studentId, setStudentId] = useState('');
   const [profileImage, setProfileImage] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -22,25 +27,66 @@ export default function ProfilePage() {
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [emailAlertsPref, setEmailAlertsPref] = useState(true);
+  const [dueRemindersPref, setDueRemindersPref] = useState(true);
+  const [announcementsPref, setAnnouncementsPref] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const syncFormFromUser = (u: User) => {
+    setCurrentUser(u);
+    setName(u.name || '');
+    setEmail(u.email || '');
+    setUniversity(u.universityName || '');
+    setDepartment(u.department || '');
+    setPhone(u.phone || u.phoneNumber || '');
+    setStudentId(u.studentOrEmployeeId || '');
+    setProfileImage(u.avatarUrl || u.profileImage || '');
+  };
+
   useEffect(() => {
+    setMounted(true);
     const user = authStore.getState().user;
     if (user) {
-      setCurrentUser(user);
-      setName(user.name || '');
-      setEmail(user.email || '');
-      setUniversity(user.universityName || '');
-      setProfileImage(user.avatarUrl || user.profileImage || '');
+      syncFormFromUser(user);
+      const userKey = user.id || user.email || 'guest';
+      try {
+        const raw = localStorage.getItem(`resourcehub_notif_state_${userKey}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.prefs) {
+            setEmailAlertsPref(parsed.prefs.emailAlerts ?? true);
+            setDueRemindersPref(parsed.prefs.dueReminders ?? true);
+            setAnnouncementsPref(parsed.prefs.systemAnnouncements ?? true);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      if (!isDemoAccount(user.email)) {
+        authApiService
+          .getMe()
+          .then((fresh) => {
+            authStore.updateUserProfile({
+              name: fresh.name,
+              department: fresh.department,
+              phone: fresh.phone,
+              studentOrEmployeeId: fresh.studentOrEmployeeId,
+              universityCode: fresh.universityCode,
+              universityName: fresh.universityName,
+              avatarUrl: fresh.profileImage,
+              profileImage: fresh.profileImage,
+              createdAt: fresh.createdAt,
+            });
+          })
+          .catch(() => {
+            // Keep cached profile if network check fails
+          });
+      }
     }
 
     const unsub = authStore.subscribe((state) => {
       if (state.user) {
-        setCurrentUser(state.user);
-        setName(state.user.name || '');
-        setEmail(state.user.email || '');
-        setUniversity(state.user.universityName || '');
-        setProfileImage(state.user.avatarUrl || state.user.profileImage || '');
+        syncFormFromUser(state.user);
       }
     });
 
@@ -75,51 +121,94 @@ export default function ProfilePage() {
 
     setLoading(true);
     setErrorMsg(null);
+    setSavedSuccess(false);
+
+    const payload = {
+      name: name.trim(),
+      department: department.trim(),
+      phone: phone.trim(),
+      studentOrEmployeeId: studentId.trim(),
+      profileImage,
+    };
 
     try {
-      // 1. Update in Backend Database
-      await authApiService.updateMe({
-        name: name.trim(),
-        profileImage,
-      });
-
-      // 2. Update in Client Store & LocalStorage
-      authStore.updateUserProfile({
-        name: name.trim(),
-        avatarUrl: profileImage,
-        profileImage,
-      });
+      if (!isDemoAccount(currentUser?.email)) {
+        const updated = await authApiService.updateMe(payload);
+        authStore.updateUserProfile({
+          name: updated.name,
+          department: updated.department,
+          phone: updated.phone,
+          studentOrEmployeeId: updated.studentOrEmployeeId,
+          avatarUrl: updated.profileImage,
+          profileImage: updated.profileImage,
+        });
+      } else {
+        authStore.updateUserProfile({
+          ...payload,
+          avatarUrl: profileImage,
+        });
+      }
 
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err: any) {
-      console.warn('Fallback saving to local store:', err);
-      authStore.updateUserProfile({
-        name: name.trim(),
-        avatarUrl: profileImage,
-        profileImage,
-      });
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
+      setErrorMsg(err?.message || 'Unable to save profile changes. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const initialLetter = name ? name.trim().charAt(0).toUpperCase() : 'R';
+  const handleSaveNotifPrefs = () => {
+    const userKey = currentUser?.id || currentUser?.email || 'guest';
+    try {
+      const raw = localStorage.getItem(`resourcehub_notif_state_${userKey}`);
+      const existing = raw ? JSON.parse(raw) : { readIds: [], dismissedIds: [] };
+      localStorage.setItem(
+        `resourcehub_notif_state_${userKey}`,
+        JSON.stringify({
+          readIds: Array.isArray(existing.readIds) ? existing.readIds : [],
+          dismissedIds: Array.isArray(existing.dismissedIds) ? existing.dismissedIds : [],
+          prefs: {
+            emailAlerts: emailAlertsPref,
+            dueReminders: dueRemindersPref,
+            systemAnnouncements: announcementsPref,
+          },
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+    setActiveModal(null);
+    setSavedSuccess(true);
+    setTimeout(() => setSavedSuccess(false), 2500);
+  };
+
+  const initialLetter = name ? name.trim().charAt(0).toUpperCase() : 'U';
+
+  if (!mounted) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-14 bg-white rounded-2xl w-1/3 border border-[#E7E8F1]" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 xl:col-span-8 h-96 bg-white rounded-3xl border border-[#E7E8F1]" />
+          <div className="lg:col-span-5 xl:col-span-4 h-96 bg-white rounded-3xl border border-[#E7E8F1]" />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      {/* 1. Page Header matching Image 2 */}
+    <div className="space-y-6 font-sans">
+      {/* Page Header */}
       <div>
-        <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-1.5">
-          ACCOUNT MANAGEMENT
+        <span className="inline-block px-3 py-1 rounded-full bg-[#EDE9FE] text-[#6338E8] text-[11px] font-bold uppercase tracking-wider mb-2">
+          Account Management
         </span>
-        <h1 className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight">
           User Profile
         </h1>
         <p className="text-xs sm:text-sm text-[#737995] font-normal mt-1">
-          Update your profile information, photo, and account details for the campus portal.
+          Update your personal details, academic department, profile photo, and security settings.
         </p>
       </div>
 
@@ -154,7 +243,7 @@ export default function ProfilePage() {
               </svg>
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black text-[#171B35] tracking-tight">
+              <h2 className="text-base sm:text-lg font-bold text-[#171B35] tracking-tight">
                 Profile Information
               </h2>
               <p className="text-xs text-[#737995] font-medium">
@@ -174,7 +263,7 @@ export default function ProfilePage() {
                   className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-xs ring-2 ring-[#6338E8]/20"
                 />
               ) : (
-                <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center text-3xl font-black shadow-xs border-4 border-white ring-2 ring-slate-100">
+                <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-[#6338E8] to-[#8B5CF6] text-white flex items-center justify-center text-3xl font-bold shadow-xs border-4 border-white ring-2 ring-[#EDE9FE]">
                   {initialLetter}
                 </div>
               )}
@@ -231,35 +320,101 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Form Fields Form */}
+          {/* Form Fields */}
           <form onSubmit={handleSave} className="space-y-4 pt-2">
-            {/* 1. Full Name */}
-            <div>
-              <label className="block text-xs font-bold text-[#171B35] mb-1.5">
-                Full Name *
-              </label>
-              <div className="relative">
-                <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
+            {/* Full Name & Phone Number */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-[#171B35] mb-1.5">
+                  Full Name *
+                </label>
+                <div className="relative">
+                  <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
+                  />
                 </div>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your full name"
-                  className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
-                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#171B35] mb-1.5">
+                  Phone Number
+                </label>
+                <div className="relative">
+                  <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                    </svg>
+                  </div>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Department & Student/Employee ID */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-[#171B35] mb-1.5">
+                  Department / Faculty
+                </label>
+                <div className="relative">
+                  <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                  </div>
+                  <input
+                    type="text"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="e.g. Computer Engineering"
+                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#171B35] mb-1.5">
+                  Student / Roll ID
+                </label>
+                <div className="relative">
+                  <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <rect x="3" y="4" width="18" height="16" rx="3" />
+                      <path d="M7 9h4M7 13h10" />
+                    </svg>
+                  </div>
+                  <input
+                    type="text"
+                    value={studentId}
+                    onChange={(e) => setStudentId(e.target.value)}
+                    placeholder="e.g. EN-2026-0142"
+                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold font-mono bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
+                  />
+                </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Email Address */}
+              {/* Email Address (Verified Read-Only) */}
               <div>
                 <label className="block text-xs font-bold text-[#171B35] mb-1.5">
-                  Email Address
+                  Email Address <span className="text-[10px] font-normal text-[#737995]">(Verified)</span>
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
@@ -269,10 +424,10 @@ export default function ProfilePage() {
                   </div>
                   <input
                     type="email"
+                    readOnly
+                    disabled
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@university.edu"
-                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
+                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#64748B] font-semibold bg-[#F5F6FC] cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -280,7 +435,7 @@ export default function ProfilePage() {
               {/* Registered University (Locked to Student's Registered ID) */}
               <div>
                 <label className="block text-xs font-bold text-[#171B35] mb-1.5">
-                  Registered University
+                  Registered University <span className="text-[10px] font-normal text-[#737995]">(Campus Locked)</span>
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
@@ -293,16 +448,16 @@ export default function ProfilePage() {
                     readOnly
                     disabled
                     value={university || 'Registered Campus'}
-                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F5F6FC] cursor-not-allowed"
+                    className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#64748B] font-semibold bg-[#F5F6FC] cursor-not-allowed"
                   />
                 </div>
               </div>
             </div>
 
-            {/* 3. Role */}
+            {/* Role */}
             <div>
               <label className="block text-xs font-bold text-[#171B35] mb-1.5">
-                Role
+                Workspace Role
               </label>
               <div className="relative">
                 <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
@@ -316,13 +471,13 @@ export default function ProfilePage() {
                   readOnly
                   disabled
                   value={currentUser?.role || 'Student'}
-                  className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-semibold bg-[#F5F6FC] cursor-not-allowed"
+                  className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#64748B] font-semibold bg-[#F5F6FC] cursor-not-allowed"
                 />
               </div>
             </div>
 
             {/* Submit Action */}
-            <div className="flex justify-end pt-3">
+            <div className="flex justify-end pt-3 border-t border-slate-100">
               <button
                 type="submit"
                 disabled={loading}
@@ -351,7 +506,7 @@ export default function ProfilePage() {
                 </svg>
               </div>
               <div>
-                <h2 className="text-base font-black text-[#171B35] tracking-tight">
+                <h2 className="text-base font-bold text-[#171B35] tracking-tight">
                   Account Details
                 </h2>
                 <p className="text-xs text-[#737995] font-medium">
@@ -363,49 +518,66 @@ export default function ProfilePage() {
             {/* List Details */}
             <div className="space-y-3.5 text-xs">
               {/* Email Address */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#737995] font-medium">
-                  <svg className="w-4 h-4 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-2 text-[#737995] font-medium shrink-0">
+                  <svg className="w-4 h-4 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                   </svg>
-                  <span>Email Address</span>
+                  <span>Email</span>
                 </div>
-                <span className="font-bold text-[#171B35]">{email}</span>
+                <span className="font-semibold text-[#171B35] text-right break-all min-w-0">{email || '—'}</span>
               </div>
 
               {/* Campus */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#737995] font-medium">
-                  <svg className="w-4 h-4 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-2 text-[#737995] font-medium shrink-0">
+                  <svg className="w-4 h-4 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                   </svg>
                   <span>Campus</span>
                 </div>
-                <span className="font-bold text-[#171B35]">{university}</span>
+                <span className="font-semibold text-[#171B35] text-right leading-snug min-w-0">
+                  {university || '—'}
+                </span>
               </div>
 
+              {/* Partition Code */}
+              {currentUser?.universityCode && (
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-2 text-[#737995] font-medium shrink-0">
+                    <svg className="w-4 h-4 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
+                    </svg>
+                    <span>Campus Code</span>
+                  </div>
+                  <span className="font-mono font-semibold text-[#6338E8] bg-[#EDE9FE]/60 px-2.5 py-0.5 rounded-md text-[11px] truncate">
+                    {currentUser.universityCode}
+                  </span>
+                </div>
+              )}
+
               {/* Role */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#737995] font-medium">
-                  <svg className="w-4 h-4 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2 text-[#737995] font-medium shrink-0">
+                  <svg className="w-4 h-4 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                   <span>Role</span>
                 </div>
-                <span className="px-3 py-0.5 rounded-full bg-[#EDE9FE] text-[#6338E8] text-xs font-bold">
+                <span className="px-3 py-0.5 rounded-full bg-[#EDE9FE] text-[#6338E8] text-xs font-bold shrink-0">
                   {currentUser?.role || 'Student'}
                 </span>
               </div>
 
               {/* Member Since */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#737995] font-medium">
-                  <svg className="w-4 h-4 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2 text-[#737995] font-medium shrink-0">
+                  <svg className="w-4 h-4 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                   <span>Member Since</span>
                 </div>
-                <span className="font-bold text-[#171B35]">
+                <span className="font-semibold text-[#171B35] tabular-nums shrink-0">
                   {currentUser?.createdAt
                     ? new Date(currentUser.createdAt).toLocaleDateString('en-GB', {
                         day: '2-digit',
@@ -417,14 +589,14 @@ export default function ProfilePage() {
               </div>
 
               {/* Account Status */}
-              <div className="flex items-center justify-between pt-1">
-                <div className="flex items-center gap-2 text-[#737995] font-medium">
-                  <svg className="w-4 h-4 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-100">
+                <div className="flex items-center gap-2 text-[#737995] font-medium shrink-0">
+                  <svg className="w-4 h-4 text-[#737995] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                   </svg>
                   <span>Account Status</span>
                 </div>
-                <span className="px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
+                <span className="px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 shrink-0">
                   <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
                     <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                   </svg>
@@ -443,7 +615,7 @@ export default function ProfilePage() {
                 </svg>
               </div>
               <div>
-                <h2 className="text-base font-black text-[#171B35] tracking-tight">
+                <h2 className="text-base font-bold text-[#171B35] tracking-tight">
                   Quick Actions
                 </h2>
                 <p className="text-xs text-[#737995] font-medium">
@@ -515,7 +687,7 @@ export default function ProfilePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#E7E8F1] relative animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-[#E7E8F1]">
-              <h3 className="text-base font-black text-[#171B35]">
+              <h3 className="text-base font-bold text-[#171B35]">
                 {activeModal === 'password' && 'Change Password'}
                 {activeModal === 'notifications' && 'Notification Preferences'}
                 {activeModal === 'privacy' && 'Privacy & Security'}
@@ -523,9 +695,12 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
+                aria-label="Close modal"
                 className="w-8 h-8 rounded-xl border border-[#E7E8F1] text-[#737995] hover:text-[#171B35] hover:bg-slate-50 flex items-center justify-center transition cursor-pointer"
               >
-                ✕
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
@@ -624,34 +799,92 @@ export default function ProfilePage() {
               )}
 
               {activeModal === 'notifications' && (
-                <div className="space-y-2.5">
-                  <p>Choose when and how you want to be notified.</p>
-                  <label className="flex items-center gap-2 font-medium text-[#171B35] cursor-pointer">
-                    <input type="checkbox" defaultChecked className="rounded text-[#6338E8]" />
-                    <span>Email notification on reservation approval</span>
+                <div className="space-y-3">
+                  <p>Choose which reservation updates and alerts you want enabled in your portal.</p>
+                  <label className="flex items-center justify-between p-3 rounded-2xl bg-[#F8F9FD] border border-[#E7E8F1] cursor-pointer">
+                    <span className="font-semibold text-[#171B35]">Email notification on reservation approval</span>
+                    <input
+                      type="checkbox"
+                      checked={emailAlertsPref}
+                      onChange={(e) => setEmailAlertsPref(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#6338E8] focus:ring-[#6338E8] cursor-pointer"
+                    />
                   </label>
-                  <label className="flex items-center gap-2 font-medium text-[#171B35] cursor-pointer">
-                    <input type="checkbox" defaultChecked className="rounded text-[#6338E8]" />
-                    <span>Return reminder 2 hours before deadline</span>
+                  <label className="flex items-center justify-between p-3 rounded-2xl bg-[#F8F9FD] border border-[#E7E8F1] cursor-pointer">
+                    <span className="font-semibold text-[#171B35]">Upcoming pickup &amp; return reminders</span>
+                    <input
+                      type="checkbox"
+                      checked={dueRemindersPref}
+                      onChange={(e) => setDueRemindersPref(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#6338E8] focus:ring-[#6338E8] cursor-pointer"
+                    />
                   </label>
-                  <label className="flex items-center gap-2 font-medium text-[#171B35] cursor-pointer">
-                    <input type="checkbox" defaultChecked className="rounded text-[#6338E8]" />
-                    <span>Broadcast announcements from inventory admin</span>
+                  <label className="flex items-center justify-between p-3 rounded-2xl bg-[#F8F9FD] border border-[#E7E8F1] cursor-pointer">
+                    <span className="font-semibold text-[#171B35]">Broadcast announcements from inventory admin</span>
+                    <input
+                      type="checkbox"
+                      checked={announcementsPref}
+                      onChange={(e) => setAnnouncementsPref(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#6338E8] focus:ring-[#6338E8] cursor-pointer"
+                    />
                   </label>
                 </div>
               )}
 
               {activeModal === 'privacy' && (
-                <div className="space-y-2.5">
-                  <p>Manage your data sharing and security authentication keys.</p>
-                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 font-bold text-xs">
-                    ✓ Two-Factor Authentication is currently enabled for this session.
+                <div className="space-y-3">
+                  <p>Review how your institutional credentials and campus session are protected.</p>
+                  <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 space-y-1">
+                    <p className="font-bold text-xs flex items-center gap-1.5">
+                      <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>Authenticated Campus Partition Session</span>
+                    </p>
+                    <p className="text-[11px] text-emerald-700 leading-relaxed">
+                      Your bookings and profile data are scoped exclusively to{' '}
+                      <span className="font-semibold">{university || 'your registered university'}</span>{' '}
+                      using signed Bearer token authentication.
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-[#F8F9FD] border border-[#E7E8F1] flex items-center justify-between">
+                    <span className="font-semibold text-[#171B35]">Password Protection</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPasswordError(null);
+                        setPasswordSuccess(null);
+                        setActiveModal('password');
+                      }}
+                      className="text-[#6338E8] font-bold hover:underline cursor-pointer"
+                    >
+                      Change Password &rarr;
+                    </button>
                   </div>
                 </div>
               )}
             </div>
 
-            {activeModal !== 'password' && (
+            {activeModal === 'notifications' && (
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#E7E8F1]">
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(null)}
+                  className="px-4 py-2 border border-[#E7E8F1] text-[#737995] hover:text-[#171B35] text-xs font-bold rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveNotifPrefs}
+                  className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer"
+                >
+                  Save Preferences
+                </button>
+              </div>
+            )}
+
+            {activeModal === 'privacy' && (
               <div className="flex justify-end pt-3 border-t border-[#E7E8F1]">
                 <button
                   type="button"
