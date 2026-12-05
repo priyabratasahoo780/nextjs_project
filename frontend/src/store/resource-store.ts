@@ -53,6 +53,39 @@ function notify() {
   listeners.forEach((listener) => listener(currentState));
 }
 
+function mapApiResourceToFrontend(r: any): Resource {
+  const specs = Array.isArray(r.specifications) ? r.specifications : [];
+  const totalQty = Number(r.totalQuantity) || 1;
+  const usable = Math.max(0, Math.min(totalQty, r.usableQuantity ?? totalQty));
+  let status: Resource['status'] = 'Available';
+  if (!r.isActive || (r.maintenanceQuantity > 0 && usable === 0)) {
+    status = 'Maintenance';
+  } else if (usable === 0) {
+    status = 'Unavailable';
+  } else if (usable < totalQty) {
+    status = 'Partially Available';
+  }
+  return {
+    id: r._id || r.id,
+    name: r.name,
+    description: r.description,
+    category: r.category,
+    imageUrl:
+      r.images?.[0] ||
+      'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+    location: r.location,
+    totalQuantity: totalQty,
+    availableQuantity: usable,
+    status,
+    features: r.features || [],
+    specifications: specs,
+    rules: r.usageInstructions || r.rules || [],
+    requiresApproval: r.requiresApproval ?? true,
+    maxDurationHours: r.maxDurationHours ?? 8,
+    contactEmail: r.contactEmail,
+  };
+}
+
 export async function fetchResourcesFromApi(): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
@@ -68,34 +101,7 @@ export async function fetchResourcesFromApi(): Promise<void> {
     if (!res.ok) return;
     const json = await res.json();
     if (json?.data?.resources && Array.isArray(json.data.resources)) {
-      const backendResources: Resource[] = json.data.resources.map((r: any) => {
-        const specs = Array.isArray(r.specifications) ? r.specifications : [];
-        const usable = r.usableQuantity ?? r.totalQuantity;
-        let status: Resource['status'] = 'Available';
-        if (!r.isActive || r.maintenanceQuantity > 0) {
-          status = 'Maintenance';
-        } else if (usable === 0) {
-          status = 'Unavailable';
-        } else if (usable < r.totalQuantity) {
-          status = 'Partially Available';
-        }
-        return {
-          id: r._id || r.id,
-          name: r.name,
-          description: r.description,
-          category: r.category,
-          imageUrl: r.images?.[0] || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
-          location: r.location,
-          totalQuantity: r.totalQuantity,
-          availableQuantity: usable,
-          status,
-          features: r.features || [],
-          specifications: specs,
-          rules: r.usageInstructions || r.rules || [],
-          requiresApproval: r.requiresApproval ?? true,
-          maxDurationHours: r.maxDurationHours ?? 8,
-        };
-      });
+      const backendResources: Resource[] = json.data.resources.map(mapApiResourceToFrontend);
 
       const isDemo = isStoredDemoSession();
       // For real users, ALWAYS use exact backend array (even if empty []) so mock resources never leak.
@@ -153,18 +159,87 @@ export const resourceStore = {
     return currentState.resources.find((r) => r.id === id);
   },
 
+  async addResourceAsync(newResourceData: Omit<Resource, 'id'> & { id?: string }): Promise<Resource> {
+    const totalQty = Math.max(1, Number(newResourceData.totalQuantity) || 1);
+    const availQty =
+      newResourceData.status === 'Maintenance' || newResourceData.status === 'Unavailable'
+        ? 0
+        : Math.max(0, Math.min(totalQty, Number(newResourceData.availableQuantity ?? totalQty)));
+    const maintenanceQty = Math.max(0, totalQty - availQty);
+
+    const token = getAuthToken();
+    if (typeof window !== 'undefined' && token) {
+      const res = await fetch(`${API_URL}/resources`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: newResourceData.name,
+          description: newResourceData.description,
+          category: newResourceData.category,
+          images: newResourceData.imageUrl ? [newResourceData.imageUrl] : [],
+          location: newResourceData.location,
+          totalQuantity: totalQty,
+          maintenanceQuantity: maintenanceQty,
+          isActive: true,
+          features: newResourceData.features || [],
+          specifications: newResourceData.specifications || [],
+          usageInstructions: newResourceData.rules || [],
+          requiresApproval: newResourceData.requiresApproval ?? true,
+          maxDurationHours: newResourceData.maxDurationHours || 8,
+          contactEmail: newResourceData.contactEmail || undefined,
+        }),
+      });
+
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+
+      if (!res.ok) {
+        const msg =
+          Array.isArray(json?.errors) && json.errors.length > 0
+            ? json.errors.join(' | ')
+            : json?.message || `Failed to save resource (HTTP ${res.status}).`;
+        throw new Error(msg);
+      }
+
+      const created = mapApiResourceToFrontend(json.data);
+      currentState = {
+        ...currentState,
+        resources: [created, ...currentState.resources.filter((r) => r.id !== created.id)],
+      };
+      notify();
+      return created;
+    }
+
+    return this.addResource(newResourceData);
+  },
+
   addResource(newResourceData: Omit<Resource, 'id'> & { id?: string }): Resource {
     const id = newResourceData.id || `RES-${String(currentState.resources.length + 1).padStart(3, '0')}`;
+    const totalQty = Math.max(1, Number(newResourceData.totalQuantity) || 1);
+    const availQty = Math.max(0, Math.min(totalQty, Number(newResourceData.availableQuantity ?? totalQty)));
+    const resolvedStatus: Resource['status'] =
+      newResourceData.status === 'Maintenance'
+        ? 'Maintenance'
+        : availQty === 0
+        ? 'Unavailable'
+        : availQty < totalQty
+        ? 'Partially Available'
+        : 'Available';
+
     const resource: Resource = {
       ...newResourceData,
       id,
-      availableQuantity: newResourceData.availableQuantity ?? newResourceData.totalQuantity,
-      status:
-        newResourceData.availableQuantity === 0
-          ? 'Unavailable'
-          : newResourceData.availableQuantity < newResourceData.totalQuantity
-          ? 'Partially Available'
-          : 'Available',
+      totalQuantity: totalQty,
+      availableQuantity: resolvedStatus === 'Maintenance' ? 0 : availQty,
+      status: resolvedStatus,
     };
 
     currentState = {
@@ -173,9 +248,9 @@ export const resourceStore = {
     };
     notify();
 
-    // Async backend synchronization
+    // Async backend synchronization fallback
     if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
+      const token = getAuthToken();
       if (token) {
         fetch(`${API_URL}/resources`, {
           method: 'POST',
@@ -190,17 +265,82 @@ export const resourceStore = {
             images: resource.imageUrl ? [resource.imageUrl] : [],
             location: resource.location,
             totalQuantity: resource.totalQuantity,
+            maintenanceQuantity: Math.max(0, resource.totalQuantity - resource.availableQuantity),
             features: resource.features,
             specifications: resource.specifications || [],
             usageInstructions: resource.rules || [],
             requiresApproval: resource.requiresApproval,
             maxDurationHours: resource.maxDurationHours,
+            contactEmail: resource.contactEmail || undefined,
           }),
         }).catch((e) => console.warn('Could not sync created resource to backend', e));
       }
     }
 
     return resource;
+  },
+
+  async updateResourceAsync(id: string, updates: Partial<Resource>): Promise<Resource | null> {
+    const existing = currentState.resources.find((r) => r.id === id);
+    const totalQty = Math.max(1, Number(updates.totalQuantity ?? existing?.totalQuantity ?? 1));
+    const availQty =
+      updates.status === 'Maintenance' || updates.status === 'Unavailable'
+        ? 0
+        : Math.max(0, Math.min(totalQty, Number(updates.availableQuantity ?? existing?.availableQuantity ?? totalQty)));
+    const maintenanceQty = Math.max(0, totalQty - availQty);
+
+    const token = getAuthToken();
+    if (typeof window !== 'undefined' && token && !id.startsWith('RES-')) {
+      const res = await fetch(`${API_URL}/resources/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: updates.name ?? existing?.name,
+          description: updates.description ?? existing?.description,
+          category: updates.category ?? existing?.category,
+          images: (updates.imageUrl ?? existing?.imageUrl) ? [updates.imageUrl ?? existing?.imageUrl] : [],
+          location: updates.location ?? existing?.location,
+          totalQuantity: totalQty,
+          maintenanceQuantity: maintenanceQty,
+          isActive: true,
+          features: updates.features ?? existing?.features ?? [],
+          specifications: updates.specifications ?? existing?.specifications ?? [],
+          usageInstructions: updates.rules ?? existing?.rules ?? [],
+          requiresApproval: updates.requiresApproval ?? existing?.requiresApproval ?? true,
+          maxDurationHours: updates.maxDurationHours ?? existing?.maxDurationHours ?? 8,
+          contactEmail: updates.contactEmail ?? existing?.contactEmail ?? undefined,
+        }),
+      });
+
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+
+      if (!res.ok) {
+        const msg =
+          Array.isArray(json?.errors) && json.errors.length > 0
+            ? json.errors.join(' | ')
+            : json?.message || `Failed to update resource (HTTP ${res.status}).`;
+        throw new Error(msg);
+      }
+
+      const mapped = mapApiResourceToFrontend(json.data);
+      currentState = {
+        ...currentState,
+        resources: currentState.resources.map((r) => (r.id === id ? mapped : r)),
+      };
+      notify();
+      return mapped;
+    }
+
+    return this.updateResource(id, updates);
   },
 
   updateResource(id: string, updates: Partial<Resource>): Resource | null {

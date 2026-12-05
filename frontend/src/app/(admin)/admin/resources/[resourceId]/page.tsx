@@ -21,6 +21,8 @@ export default function AdminResourceDetailPage({
     resourceStore.getById(resourceId)
   );
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
@@ -47,9 +49,17 @@ export default function AdminResourceDetailPage({
     );
   }
 
-  const handleUpdate = (data: Omit<Resource, 'id'> & { id?: string }) => {
-    resourceStore.updateResource(resource.id, data);
-    setIsEditing(false);
+  const handleUpdate = async (data: Omit<Resource, 'id'> & { id?: string }) => {
+    setSaveError(null);
+    try {
+      setIsSaving(true);
+      await resourceStore.updateResourceAsync(resource.id, data);
+      setIsEditing(false);
+    } catch (err: any) {
+      setSaveError(err?.message || 'Unable to update resource.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDelete = () => {
@@ -72,7 +82,12 @@ export default function AdminResourceDetailPage({
           title={`Edit: ${resource.name}`}
           initialData={resource}
           onSubmit={handleUpdate}
-          onCancel={() => setIsEditing(false)}
+          isLoading={isSaving}
+          serverError={saveError}
+          onCancel={() => {
+            setSaveError(null);
+            setIsEditing(false);
+          }}
         />
       ) : (
         <ResourceDetails
