@@ -23,6 +23,7 @@ export default function AdminDashboardPage() {
 
   // Inline approval / decline handling for Pending Queue
   const [actionBanner, setActionBanner] = useState<{ text: string; tone: 'approved' | 'declined' } | null>(null);
+  const [copiedUniCode, setCopiedUniCode] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -314,6 +315,20 @@ export default function AdminDashboardPage() {
   const activeCategoryTiersCount = fleetCategories.filter((c) => c.total > 0).length;
   const maxTrendBookings = Math.max(...trendData.points.map((p) => p.bookings), 0);
   const yAxisMax = Math.max(5, Math.ceil(maxTrendBookings / 5) * 5);
+  const peakPoint = trendData.points.reduce(
+    (best, pt) => (pt.bookings > best.bookings ? pt : best),
+    trendData.points[0] || { label: '—', bookings: 0, util: 0 }
+  );
+  const fleetReadyPct =
+    totalUnitsTracked > 0 ? Math.round((availableUnits / totalUnitsTracked) * 100) : 0;
+
+  const handleCopyUniversityCode = () => {
+    const code = currentUser?.universityCode;
+    if (!code) return;
+    navigator.clipboard.writeText(code);
+    setCopiedUniCode(true);
+    setTimeout(() => setCopiedUniCode(false), 1800);
+  };
 
   if (!mounted) {
     return (
@@ -414,8 +429,8 @@ export default function AdminDashboardPage() {
       value: rejectedCount,
       sub: 'Declined slots',
       href: '/admin/bookings',
-      accent: 'text-rose-600',
-      iconBg: 'bg-rose-50 text-rose-600',
+      accent: rejectedCount > 0 ? 'text-rose-600' : 'text-[#5A607F]',
+      iconBg: rejectedCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-[#F5F6FC] text-[#737995]',
       borderHover: 'hover:border-rose-300',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
@@ -427,11 +442,11 @@ export default function AdminDashboardPage() {
     {
       label: 'OVERDUE',
       value: overdueCount,
-      sub: 'Action required',
+      sub: overdueCount > 0 ? 'Action required' : 'All returns on time',
       href: '/admin/issue-return/overdue',
-      accent: 'text-rose-600',
-      iconBg: 'bg-rose-50 text-rose-600',
-      borderHover: 'hover:border-rose-300',
+      accent: overdueCount > 0 ? 'text-rose-600' : 'text-emerald-600',
+      iconBg: overdueCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600',
+      borderHover: overdueCount > 0 ? 'hover:border-rose-300' : 'hover:border-emerald-300',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
           <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -449,7 +464,7 @@ export default function AdminDashboardPage() {
             <span className="text-[10px] font-bold uppercase tracking-widest text-[#6338E8] bg-[#EDE9FE] px-2.5 py-0.5 rounded-full">
               Institutional Admin Portal
             </span>
-            <span className="text-xs font-medium text-[#737995]">
+            <span className="text-xs font-medium text-[#737995] capitalize">
               &bull; {currentUser?.universityName || 'Registered Institution'}
             </span>
           </div>
@@ -517,6 +532,47 @@ export default function AdminDashboardPage() {
             )}
           </svg>
           <span>{actionBanner.text}</span>
+        </div>
+      )}
+
+      {/* Fresh Institutional Onboarding Launchpad (only for new real campuses with 0 resources) */}
+      {!isDemo && resources.length === 0 && (
+        <div className="rounded-2xl bg-gradient-to-r from-[#171A35] via-[#21254A] to-[#2F2464] text-white p-5 sm:p-6 shadow-md border border-[#2B325F] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-1.5 max-w-xl">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 border border-[#8B5CF6]/40 text-[#C4B5FD] text-[10px] font-bold uppercase tracking-widest">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              Campus Setup Launchpad
+            </span>
+            <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+              Welcome! Let&apos;s launch your university equipment pool.
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Enroll your first cameras, laptops, or lab facilities, then share your campus code below so students can sign up and reserve them.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {currentUser?.universityCode && (
+              <button
+                type="button"
+                onClick={handleCopyUniversityCode}
+                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-mono font-semibold text-white flex items-center gap-2 transition cursor-pointer"
+                title="Copy Campus Code for students"
+              >
+                <span className="text-[#C4B5FD]">CODE:</span>
+                <span>{currentUser.universityCode}</span>
+                <span className="font-sans text-[10px] px-2 py-0.5 rounded-md bg-white/15 text-emerald-300 font-bold">
+                  {copiedUniCode ? 'Copied' : 'Copy'}
+                </span>
+              </button>
+            )}
+            <Link
+              href="/admin/resources/add"
+              className="px-4 py-2.5 rounded-xl bg-[#6338E8] hover:bg-[#5228D0] text-white text-xs font-semibold shadow-md shadow-[#6338E8]/30 transition inline-flex items-center gap-1.5"
+            >
+              <span>+ Enroll First Resource</span>
+            </Link>
+          </div>
         </div>
       )}
 
@@ -603,7 +659,7 @@ export default function AdminDashboardPage() {
             <div className="pt-2 pb-1">
               <div className="flex items-stretch gap-2">
                 {/* Left Y-Axis Scale */}
-                <div className="w-7 h-44 flex flex-col justify-between items-end text-[10px] font-mono text-[#94A3B8] select-none py-0.5 shrink-0">
+                <div className="w-7 h-52 flex flex-col justify-between items-end text-[10px] font-mono text-[#94A3B8] select-none py-0.5 shrink-0">
                   {[1, 0.8, 0.6, 0.4, 0.2, 0].map((ratio) => (
                     <span key={ratio} className="leading-none">
                       {Math.round(yAxisMax * ratio)}
@@ -612,7 +668,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {/* Inner Plot Box */}
-                <div className="relative flex-1 h-44 border-b border-slate-200">
+                <div className="relative flex-1 h-52 border-b border-slate-200">
                   {/* Subtle Dashed Gridlines */}
                   <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
                     {[100, 80, 60, 40, 20, 0].map((pctTick) => (
@@ -719,7 +775,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {/* Right Y-Axis Scale (%) */}
-                <div className="w-9 h-44 flex flex-col justify-between items-start text-[10px] font-mono text-[#94A3B8] select-none py-0.5 shrink-0">
+                <div className="w-9 h-52 flex flex-col justify-between items-start text-[10px] font-mono text-[#94A3B8] select-none py-0.5 shrink-0">
                   {[100, 80, 60, 40, 20, 0].map((val) => (
                     <span key={val} className="leading-none">
                       {val}%
@@ -738,6 +794,34 @@ export default function AdminDashboardPage() {
                     {pt.label}
                   </span>
                 ))}
+              </div>
+
+              {/* 3-Metric Summary Strip to keep Telemetry Card balanced & informative */}
+              <div className="grid grid-cols-3 gap-2.5 mt-4 pt-3 border-t border-slate-100">
+                <div className="p-2.5 rounded-xl bg-[#F5F6FC] border border-[#E7E8F1]/80">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#737995] block">
+                    Peak Window
+                  </span>
+                  <span className="text-xs font-bold text-[#171B35] tabular-nums mt-0.5 block truncate">
+                    {peakPoint.bookings > 0 ? `${peakPoint.label} (${peakPoint.bookings})` : 'No peak yet'}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#F5F6FC] border border-[#E7E8F1]/80">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#737995] block">
+                    Pool Readiness
+                  </span>
+                  <span className="text-xs font-bold text-[#171B35] tabular-nums mt-0.5 block">
+                    {fleetReadyPct}% Ready
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#F5F6FC] border border-[#E7E8F1]/80">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#737995] block">
+                    Approval Queue
+                  </span>
+                  <span className="text-xs font-bold text-[#171B35] tabular-nums mt-0.5 block">
+                    {pendingCount} Pending
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -873,47 +957,53 @@ export default function AdminDashboardPage() {
               </Link>
             </div>
 
-            {/* Table */}
-            <div className="overflow-x-auto pt-2">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[10px] uppercase font-black text-[#737995] tracking-wider">
-                    <th className="pb-2">REF. NO.</th>
-                    <th className="pb-2">STUDENT / USER</th>
-                    <th className="pb-2">RESOURCE</th>
-                    <th className="pb-2">DATE &amp; TIME</th>
-                    <th className="pb-2 text-right">STATUS</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {recentBookingsList.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center text-[#737995]">
-                        No booking requests submitted for your institution yet.
-                      </td>
+            {/* Table or Clean Empty State */}
+            {recentBookingsList.length === 0 ? (
+              <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+                <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <p className="text-xs font-semibold text-[#171B35]">No Booking Requests Yet</p>
+                <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
+                  Incoming reservation requests from your students and faculty will appear here for review.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto pt-2">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[10px] uppercase font-bold text-[#737995] tracking-wider">
+                      <th className="pb-2">REF. NO.</th>
+                      <th className="pb-2">STUDENT / USER</th>
+                      <th className="pb-2">RESOURCE</th>
+                      <th className="pb-2">DATE &amp; TIME</th>
+                      <th className="pb-2 text-right">STATUS</th>
                     </tr>
-                  ) : (
-                    recentBookingsList.map((b) => (
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {recentBookingsList.map((b) => (
                       <tr key={b.id} className="hover:bg-slate-50/60 transition">
-                        <td className="py-3 font-bold text-[#2563EB]">
+                        <td className="py-3 font-mono font-bold text-[#6338E8]">
                           <Link href={`/admin/bookings/${b.id}`} className="hover:underline">
                             {b.bookingReference}
                           </Link>
                         </td>
                         <td className="py-3">
                           <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#6338E8] font-black text-[10px] flex items-center justify-center shrink-0">
+                            <div className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#6338E8] font-bold text-[10px] flex items-center justify-center shrink-0">
                               {(b.userName || 'U').charAt(0).toUpperCase()}
                             </div>
-                            <span className="font-bold text-[#171B35] truncate max-w-[110px]">{b.userName}</span>
+                            <span className="font-semibold text-[#171B35] truncate max-w-[110px]">{b.userName}</span>
                           </div>
                         </td>
                         <td className="py-3">
-                          <span className="font-bold text-[#171B35] truncate max-w-[140px] block">
+                          <span className="font-semibold text-[#171B35] truncate max-w-[140px] block">
                             {b.resourceName}
                           </span>
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 tabular-nums">
                           <span className="font-semibold text-[#171B35] block">{b.date}</span>
                           <span className="text-[10px] text-[#737995] block">
                             {b.startTime} &ndash; {b.endTime}
@@ -921,7 +1011,7 @@ export default function AdminDashboardPage() {
                         </td>
                         <td className="py-3 text-right">
                           <span
-                            className={`px-2.5 py-1 rounded-full font-bold text-[11px] inline-flex items-center gap-1 ${
+                            className={`px-2.5 py-1 rounded-full font-semibold text-[11px] inline-flex items-center gap-1 ${
                               b.status === 'Approved'
                                 ? 'bg-[#DCFCE7] text-[#16A34A]'
                                 : b.status === 'Pending'
@@ -935,11 +1025,11 @@ export default function AdminDashboardPage() {
                           </span>
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
@@ -973,16 +1063,28 @@ export default function AdminDashboardPage() {
               </Link>
             </div>
 
-            {/* 3 Clickable Alert Cards */}
+            {/* 3 Clickable Alert Cards (Calm when 0, highlighted only when action required) */}
             <div className="space-y-3 pt-2">
               <Link
                 href="/admin/issue-return/overdue"
-                className="p-3.5 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2]/60 border border-[#FEE2E2] flex items-center justify-between gap-3 transition"
+                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition ${
+                  overdueCount > 0
+                    ? 'bg-[#FEF2F2] hover:bg-[#FEE2E2]/60 border-[#FEE2E2]'
+                    : 'bg-[#F5F6FC]/70 hover:bg-[#F5F6FC] border-[#E7E8F1]'
+                }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center shrink-0">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                      overdueCount > 0 ? 'bg-[#FEE2E2] text-[#EF4444]' : 'bg-white border border-[#E7E8F1] text-emerald-600'
+                    }`}
+                  >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      {overdueCount > 0 ? (
+                        <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      ) : (
+                        <polyline points="20 6 9 17 4 12" />
+                      )}
                     </svg>
                   </div>
                   <div>
@@ -995,17 +1097,29 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <span className="w-7 h-7 rounded-full bg-[#FEE2E2] text-[#EF4444] font-bold tabular-nums text-xs flex items-center justify-center shrink-0">
+                <span
+                  className={`w-7 h-7 rounded-full font-bold tabular-nums text-xs flex items-center justify-center shrink-0 ${
+                    overdueCount > 0 ? 'bg-[#FEE2E2] text-[#EF4444]' : 'bg-white border border-[#E7E8F1] text-[#737995]'
+                  }`}
+                >
                   {overdueCount}
                 </span>
               </Link>
 
               <Link
                 href="/admin/bookings"
-                className="p-3.5 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE]/60 border border-[#DBEAFE] flex items-center justify-between gap-3 transition"
+                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition ${
+                  pendingCount > 0
+                    ? 'bg-[#EFF6FF] hover:bg-[#DBEAFE]/60 border-[#DBEAFE]'
+                    : 'bg-[#F5F6FC]/70 hover:bg-[#F5F6FC] border-[#E7E8F1]'
+                }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                      pendingCount > 0 ? 'bg-[#DBEAFE] text-[#2563EB]' : 'bg-white border border-[#E7E8F1] text-[#6338E8]'
+                    }`}
+                  >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                       <circle cx="12" cy="12" r="10" />
                       <line x1="12" y1="16" x2="12" y2="12" />
@@ -1022,17 +1136,29 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <span className="w-7 h-7 rounded-full bg-[#DBEAFE] text-[#2563EB] font-bold tabular-nums text-xs flex items-center justify-center shrink-0">
+                <span
+                  className={`w-7 h-7 rounded-full font-bold tabular-nums text-xs flex items-center justify-center shrink-0 ${
+                    pendingCount > 0 ? 'bg-[#DBEAFE] text-[#2563EB]' : 'bg-white border border-[#E7E8F1] text-[#737995]'
+                  }`}
+                >
                   {pendingCount}
                 </span>
               </Link>
 
               <Link
                 href="/admin/inventory"
-                className="p-3.5 rounded-xl bg-[#FAF5FF] hover:bg-[#F3E8FF]/80 border border-[#F3E8FF] flex items-center justify-between gap-3 transition"
+                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition ${
+                  maintenanceCount > 0
+                    ? 'bg-[#FAF5FF] hover:bg-[#F3E8FF]/80 border-[#F3E8FF]'
+                    : 'bg-[#F5F6FC]/70 hover:bg-[#F5F6FC] border-[#E7E8F1]'
+                }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[#F3E8FF] text-[#6338E8] flex items-center justify-center shrink-0">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                      maintenanceCount > 0 ? 'bg-[#F3E8FF] text-[#6338E8]' : 'bg-white border border-[#E7E8F1] text-[#6338E8]'
+                    }`}
+                  >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     </svg>
@@ -1047,7 +1173,11 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <span className="w-7 h-7 rounded-full bg-[#F3E8FF] text-[#6338E8] font-bold tabular-nums text-xs flex items-center justify-center shrink-0">
+                <span
+                  className={`w-7 h-7 rounded-full font-bold tabular-nums text-xs flex items-center justify-center shrink-0 ${
+                    maintenanceCount > 0 ? 'bg-[#F3E8FF] text-[#6338E8]' : 'bg-white border border-[#E7E8F1] text-[#737995]'
+                  }`}
+                >
                   {maintenanceCount}
                 </span>
               </Link>
@@ -1254,18 +1384,26 @@ export default function AdminDashboardPage() {
             {/* Equipment Rank Rows */}
             <div className="space-y-3 pt-2">
               {topBookedEquipment.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[#737995]">
-                  No equipment bookings recorded yet.
+                <div className="py-10 px-4 text-center flex flex-col items-center justify-center">
+                  <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                  </div>
+                  <p className="text-xs font-semibold text-[#171B35]">No Equipment Bookings Yet</p>
+                  <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
+                    Most requested campus hardware will rank here automatically once students begin booking.
+                  </p>
                 </div>
               ) : (
                 topBookedEquipment.map((item) => (
                   <div key={item.rank} className="flex items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="w-4 font-black text-xs text-[#2563EB] text-center shrink-0">
+                      <span className="w-5 h-5 rounded-md bg-[#EDE9FE] font-mono font-bold text-[11px] text-[#6338E8] flex items-center justify-center shrink-0">
                         {item.rank}
                       </span>
 
-                      <div className="w-10 h-8 rounded-lg bg-slate-100 border border-slate-200 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="w-10 h-8 rounded-lg bg-slate-100 border border-[#E7E8F1] p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
                         {item.image ? (
                           <img
                             src={item.image}
@@ -1281,20 +1419,20 @@ export default function AdminDashboardPage() {
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-extrabold text-[#171B35] truncate">{item.name}</span>
+                          <span className="font-semibold text-[#171B35] truncate">{item.name}</span>
                           <span className="text-[10px] text-[#737995] truncate">{item.category}</span>
                         </div>
 
                         <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1">
                           <div
-                            className="h-full rounded-full bg-[#2563EB] transition-all duration-300"
+                            className="h-full rounded-full bg-[#6338E8] transition-all duration-300"
                             style={{ width: `${item.percent}%` }}
                           />
                         </div>
                       </div>
                     </div>
 
-                    <span className="px-2.5 py-0.5 rounded-xl bg-[#EFF6FF] text-[#2563EB] font-black text-xs shrink-0 border border-[#DBEAFE]">
+                    <span className="px-2.5 py-0.5 rounded-xl bg-[#EDE9FE]/70 text-[#6338E8] font-bold tabular-nums text-xs shrink-0 border border-[#DDD6FE]">
                       {item.units} Units
                     </span>
                   </div>
@@ -1338,8 +1476,16 @@ export default function AdminDashboardPage() {
             </div>
 
             {pendingList.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#737995]">
-                All caught up! No pending booking requests awaiting review.
+              <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-2.5">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </div>
+                <p className="text-xs font-semibold text-[#171B35]">All Caught Up!</p>
+                <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
+                  No pending booking requests awaiting supervisor review.
+                </p>
               </div>
             ) : (
               pendingList.slice(0, 2).map((pb) => (
@@ -1428,8 +1574,16 @@ export default function AdminDashboardPage() {
             </div>
 
             {bookings.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#737995]">
-                No campus reservation activity logged yet.
+              <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+                <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                  </svg>
+                </div>
+                <p className="text-xs font-semibold text-[#171B35]">No Activity Logged Yet</p>
+                <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
+                  Real-time approvals, rejections, and checkouts for your university will stream here.
+                </p>
               </div>
             ) : (
               <div className="relative pl-6 pt-3 space-y-5 before:absolute before:left-2.5 before:top-5 before:bottom-3 before:w-0.5 before:bg-slate-200">
