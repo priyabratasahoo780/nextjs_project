@@ -304,7 +304,7 @@ export default function IssueReturnManagementPage() {
   const [dateRange, setDateRange] = useState<'30' | '7' | 'month' | 'all'>('30');
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
   const [trendMode, setTrendMode] = useState<'monthly' | 'weekly'>('monthly');
-  const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(4);
+  const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
   const [storeTick, setStoreTick] = useState(0);
 
   const dateDropdownRef = useRef<HTMLDivElement>(null);
@@ -361,9 +361,9 @@ export default function IssueReturnManagementPage() {
     const pctCond = (c: string) => (returns.length === 0 ? 0 : Math.round((countCond(c) / totalCond) * 100));
 
     const onTimeCount = Math.max(0, issues.length - overdueCount);
-    const complianceDenom = Math.max(issues.length, 1);
-    const onTimePercent = issues.length === 0 ? 100 : Math.round((onTimeCount / complianceDenom) * 100);
-    const overduePercent = issues.length === 0 ? 0 : Math.max(0, 100 - onTimePercent);
+    const complianceDenom = issues.length;
+    const onTimePercent = complianceDenom === 0 ? 0 : Math.round((onTimeCount / complianceDenom) * 100);
+    const overduePercent = complianceDenom === 0 ? 0 : Math.max(0, 100 - onTimePercent);
 
     const eqMap = new Map<string, { name: string; category: string; issues: number; image: string }>();
     issues.forEach((iss) => {
@@ -445,20 +445,22 @@ export default function IssueReturnManagementPage() {
   }, [dateRange, trendMode, storeTick]);
 
   const trendData = trendMode === 'monthly' ? currentConfig.monthlyTrends : currentConfig.weeklyTrends;
+  const hasTrendActivity = trendData.some((d) => d.dispatched > 0 || d.returned > 0);
 
-  // Active hover point for tooltips
-  const safeHoverIndex =
-    hoveredPointIndex !== null && hoveredPointIndex < trendData.length
-      ? hoveredPointIndex
-      : Math.min(4, trendData.length - 1);
-  const activePoint = trendData[safeHoverIndex] || trendData[0];
+  // Active hover point for tooltips (strictly on user hover/focus)
+  const activePoint =
+    hoveredPointIndex !== null && hoveredPointIndex >= 0 && hoveredPointIndex < trendData.length
+      ? trendData[hoveredPointIndex]
+      : null;
 
   // SVG Chart Geometry
   const chartWidth = 560;
-  const chartHeight = 180;
-  const paddingX = 40;
-  const paddingY = 25;
-  const maxY = Math.max(...trendData.map((d) => Math.max(d.dispatched, d.returned)), 18) + 2;
+  const chartHeight = 185;
+  const paddingX = 42;
+  const paddingY = 26;
+  const rawMax = Math.max(...trendData.map((d) => Math.max(d.dispatched, d.returned)), 0);
+  const maxY = Math.max(10, Math.ceil((rawMax + 2) / 5) * 5);
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((r) => Math.round(maxY * r));
 
   const getX = (index: number) => {
     if (trendData.length <= 1) return chartWidth / 2;
@@ -529,23 +531,44 @@ export default function IssueReturnManagementPage() {
   }
 
   return (
-    <div className="space-y-6 font-sans antialiased text-[#171B35]">
+    <div className="space-y-6 pb-10 antialiased text-[#171B35]">
       {/* 1. Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white/90 backdrop-blur-xs rounded-2xl border border-[#E7E8F1] p-5 sm:p-6 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-1.5">
-            INVENTORY OPERATIONS
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#EDE9FE] text-[#6338E8] text-[10px] font-bold uppercase tracking-widest mb-1.5">
+            Inventory Operations
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-[#171B35] tracking-tight">
             Issue &amp; Return Management
           </h1>
-          <p className="text-xs sm:text-sm text-[#737995] font-normal mt-1">
-            Track equipment issuance, returns, circulation health and turnover in real-time.
+          <p className="text-xs sm:text-sm text-[#737995] mt-0.5">
+            Track equipment issuance, check-ins, hardware condition audits, and loan compliance in real-time.
           </p>
         </div>
 
-        {/* Date Filter Dropdown (Exact Match to User Zoom Image) */}
-        <div ref={dateDropdownRef} className="relative self-start sm:self-center">
+        <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-center">
+          <Link
+            href="/admin/issue-return/issue"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6338E8] hover:bg-[#5228D0] text-white rounded-xl text-xs font-semibold shadow-sm shadow-[#6338E8]/25 transition"
+          >
+            <span>Issue Desk</span>
+            <span>&rarr;</span>
+          </Link>
+          <Link
+            href="/admin/issue-return/returns"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-[#F5F6FC] border border-[#E7E8F1] hover:border-[#6338E8]/40 text-[#171B35] rounded-xl text-xs font-semibold transition"
+          >
+            <span>Return Desk</span>
+          </Link>
+          <Link
+            href="/admin/issue-return/history"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F5F6FC] hover:bg-[#EDE9FE]/60 border border-[#E7E8F1] text-[#5A607F] hover:text-[#6338E8] rounded-xl text-xs font-semibold transition"
+          >
+            <span>Ledger</span>
+          </Link>
+
+          {/* Date Filter Dropdown */}
+          <div ref={dateDropdownRef} className="relative">
           <button
             type="button"
             onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
@@ -572,7 +595,7 @@ export default function IssueReturnManagementPage() {
           {/* Dropdown Menu */}
           {dateDropdownOpen && (
             <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-1.5 z-40 text-xs animate-in fade-in">
-              <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[#737995] border-b border-slate-100">
+              <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#737995] border-b border-slate-100">
                 Filter Audit Period
               </div>
               <div className="py-1 space-y-1">
@@ -586,7 +609,7 @@ export default function IssueReturnManagementPage() {
                         setDateRange(key);
                         setDateDropdownOpen(false);
                       }}
-                      className={`w-full text-left px-3 py-2 rounded-xl font-bold transition flex items-center justify-between cursor-pointer ${
+                      className={`w-full text-left px-3 py-2 rounded-xl font-semibold transition flex items-center justify-between cursor-pointer ${
                         isSelected
                           ? 'bg-[#EDE9FE] text-[#6338E8]'
                           : 'text-[#171B35] hover:bg-[#F5F6FC]'
@@ -604,6 +627,7 @@ export default function IssueReturnManagementPage() {
               </div>
             </div>
           )}
+        </div>
         </div>
       </div>
 
@@ -703,14 +727,17 @@ export default function IssueReturnManagementPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
               </svg>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center gap-0.5">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200 inline-flex items-center gap-1">
               <span>{currentConfig.kpi.growth}</span>
-              <span>↗</span>
+              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                <polyline points="17 6 23 6 23 12" />
+              </svg>
             </span>
           </div>
           <div className="mt-3">
-            <p className="text-xs font-bold text-[#737995]">Total Circulations</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{currentConfig.kpi.totalCirculations}</p>
+            <p className="text-xs font-semibold text-[#737995]">Total Circulations</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{currentConfig.kpi.totalCirculations}</p>
           </div>
         </div>
       </div>
@@ -775,6 +802,7 @@ export default function IssueReturnManagementPage() {
             <svg
               viewBox={`0 0 ${chartWidth} ${chartHeight}`}
               className="w-full h-56 select-none overflow-visible"
+              onMouseLeave={() => setHoveredPointIndex(null)}
             >
               <defs>
                 {/* Purple gradient for Dispatched */}
@@ -791,7 +819,7 @@ export default function IssueReturnManagementPage() {
               </defs>
 
               {/* Horizontal Gridlines & Y-axis labels */}
-              {[0, 5, 10, 15, 20].map((val) => {
+              {yTicks.map((val) => {
                 const y = getY(val);
                 return (
                   <g key={val}>
@@ -801,14 +829,14 @@ export default function IssueReturnManagementPage() {
                       x2={chartWidth - paddingX}
                       y2={y}
                       stroke="#E7E8F1"
-                      strokeDasharray="3 3"
+                      strokeDasharray={val === 0 ? '0' : '3 3'}
                       strokeWidth="1"
                     />
                     <text
                       x={paddingX - 10}
                       y={y + 3.5}
                       textAnchor="end"
-                      className="text-[10px] fill-[#737995] font-semibold"
+                      className="text-[10px] fill-[#94A3B8] font-mono font-medium"
                     >
                       {val}
                     </text>
@@ -816,110 +844,135 @@ export default function IssueReturnManagementPage() {
                 );
               })}
 
-              {/* Area Fills */}
-              <path d={dispatchedAreaPath} fill="url(#purpleAreaGrad)" />
-              <path d={returnedAreaPath} fill="url(#greenAreaGrad)" />
+              {hasTrendActivity && (
+                <>
+                  {/* Area Fills */}
+                  <path d={dispatchedAreaPath} fill="url(#purpleAreaGrad)" />
+                  <path d={returnedAreaPath} fill="url(#greenAreaGrad)" />
 
-              {/* Stroke Lines */}
-              <path d={dispatchedLinePath} fill="none" stroke="#6338E8" strokeWidth="2.5" strokeLinecap="round" />
-              <path d={returnedLinePath} fill="none" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" />
+                  {/* Stroke Lines */}
+                  <path d={dispatchedLinePath} fill="none" stroke="#6338E8" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d={returnedLinePath} fill="none" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" />
+                </>
+              )}
 
-              {/* X-axis labels and clickable hover targets */}
+              {/* X-axis labels and hover targets */}
               {trendData.map((d, i) => {
                 const x = getX(i);
-                const isSelected = i === safeHoverIndex;
+                const isSelected = hoveredPointIndex === i;
                 return (
                   <g key={`${d.date}-${i}`}>
                     <text
                       x={x}
                       y={chartHeight - 4}
                       textAnchor="middle"
-                      className={`text-[10px] font-bold ${
+                      className={`text-[10px] font-semibold ${
                         isSelected ? 'fill-[#171B35]' : 'fill-[#737995]'
                       }`}
                     >
                       {d.date}
                     </text>
 
-                    {/* Vertical guideline on active point */}
-                    {isSelected && (
-                      <line
-                        x1={x}
-                        y1={getY(20)}
-                        x2={x}
-                        y2={chartHeight - paddingY}
-                        stroke="#6338E8"
-                        strokeDasharray="2 2"
-                        strokeWidth="1.2"
-                        opacity="0.6"
-                      />
+                    {hasTrendActivity && (
+                      <>
+                        {isSelected && (
+                          <line
+                            x1={x}
+                            y1={paddingY}
+                            x2={x}
+                            y2={chartHeight - paddingY}
+                            stroke="#6338E8"
+                            strokeDasharray="2 2"
+                            strokeWidth="1.2"
+                            opacity="0.55"
+                          />
+                        )}
+
+                        <circle
+                          cx={x}
+                          cy={getY(d.dispatched)}
+                          r={isSelected ? 4.5 : 3.5}
+                          fill="#FFFFFF"
+                          stroke="#6338E8"
+                          strokeWidth={isSelected ? 2.5 : 2}
+                        />
+                        <circle
+                          cx={x}
+                          cy={getY(d.returned)}
+                          r={isSelected ? 4.5 : 3.5}
+                          fill="#FFFFFF"
+                          stroke="#10B981"
+                          strokeWidth={isSelected ? 2.5 : 2}
+                        />
+
+                        <rect
+                          x={x - 24}
+                          y={paddingY}
+                          width="48"
+                          height={chartHeight - paddingY * 2}
+                          fill="transparent"
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredPointIndex(i)}
+                        />
+                      </>
                     )}
-
-                    {/* Point circles */}
-                    <circle
-                      cx={x}
-                      cy={getY(d.dispatched)}
-                      r={isSelected ? 4.5 : 3.5}
-                      fill="#FFFFFF"
-                      stroke="#6338E8"
-                      strokeWidth={isSelected ? 2.5 : 2}
-                    />
-                    <circle
-                      cx={x}
-                      cy={getY(d.returned)}
-                      r={isSelected ? 4.5 : 3.5}
-                      fill="#FFFFFF"
-                      stroke="#10B981"
-                      strokeWidth={isSelected ? 2.5 : 2}
-                    />
-
-                    {/* Invisible transparent click / hover target column */}
-                    <rect
-                      x={x - 20}
-                      y={getY(20)}
-                      width="40"
-                      height={chartHeight - paddingY - getY(20)}
-                      fill="transparent"
-                      className="cursor-pointer"
-                      onMouseEnter={() => setHoveredPointIndex(i)}
-                      onClick={() => setHoveredPointIndex(i)}
-                    />
                   </g>
                 );
               })}
             </svg>
 
-            {/* Tooltip Overlay */}
-            <div
-              className="absolute pointer-events-none transition-all duration-150 z-20"
-              style={{
-                left: `${(getX(safeHoverIndex) / chartWidth) * 100}%`,
-                top: '20%',
-                transform: 'translate(-50%, -50%)',
-              }}
-            >
-              <div className="bg-white rounded-xl shadow-lg border border-[#E7E8F1] px-3 py-2 text-xs min-w-[110px]">
-                <p className="font-extrabold text-[#171B35] pb-1 border-b border-slate-100 text-[11px]">
-                  {activePoint.date}
+            {!hasTrendActivity && (
+              <div className="absolute inset-0 bottom-7 flex flex-col items-center justify-center text-center px-4 pointer-events-none">
+                <div className="w-9 h-9 rounded-xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-1.5">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 12l3-3 3 3 4-4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+                  </svg>
+                </div>
+                <p className="text-xs font-semibold text-[#171B35]">Awaiting Dispatch &amp; Return Activity</p>
+                <p className="text-[11px] text-[#737995] mt-0.5 max-w-xs">
+                  Velocity trends will graph here automatically once equipment checkouts and returns occur.
                 </p>
-                <div className="pt-1.5 space-y-1">
-                  <div className="flex items-center justify-between gap-3 text-[11px]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#6338E8]" />
-                      <span className="text-[#737995]">Dispatched:</span>
+              </div>
+            )}
+
+            {/* Interactive Hover Tooltip Overlay (only shown on active point hover) */}
+            {hasTrendActivity && activePoint && hoveredPointIndex !== null && (
+              <div
+                className="absolute pointer-events-none transition-all duration-150 z-20"
+                style={{
+                  left: `${(getX(hoveredPointIndex) / chartWidth) * 100}%`,
+                  top: '18%',
+                  transform:
+                    hoveredPointIndex === 0
+                      ? 'translate(0%, -50%)'
+                      : hoveredPointIndex === trendData.length - 1
+                      ? 'translate(-100%, -50%)'
+                      : 'translate(-50%, -50%)',
+                }}
+              >
+                <div className="bg-white rounded-xl shadow-lg border border-[#E7E8F1] px-3 py-2 text-xs min-w-[125px]">
+                  <p className="font-bold text-[#171B35] pb-1 border-b border-slate-100 text-[11px]">
+                    {activePoint.date}
+                  </p>
+                  <div className="pt-1.5 space-y-1 tabular-nums">
+                    <div className="flex items-center justify-between gap-3 text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#6338E8]" />
+                        <span className="text-[#737995]">Dispatched:</span>
+                      </div>
+                      <span className="font-bold text-[#171B35]">{activePoint.dispatched}</span>
                     </div>
-                    <span className="font-black text-[#171B35]">{activePoint.dispatched}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 text-[11px]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-                      <span className="text-[#737995]">Returned:</span>
+                    <div className="flex items-center justify-between gap-3 text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                        <span className="text-[#737995]">Returned:</span>
+                      </div>
+                      <span className="font-bold text-[#171B35]">{activePoint.returned}</span>
                     </div>
-                    <span className="font-black text-[#171B35]">{activePoint.returned}</span>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           <p className="text-[11px] text-[#737995] text-center pt-2">
@@ -997,14 +1050,17 @@ export default function IssueReturnManagementPage() {
               </div>
 
               {/* Legend Breakdown */}
-              <div className="space-y-2.5 flex-1 w-full text-xs">
+              <div className="space-y-2 flex-1 w-full text-xs">
                 {segments.map((seg) => (
-                  <div key={seg.name} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 font-bold text-[#171B35]">
+                  <div
+                    key={seg.name}
+                    className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#F5F6FC]/70 border border-[#E7E8F1]/80"
+                  >
+                    <div className="flex items-center gap-2 font-semibold text-[#171B35]">
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
                       <span>{seg.name}</span>
                     </div>
-                    <span className="font-extrabold text-[#737995]">
+                    <span className="font-mono font-bold text-[#737995] tabular-nums">
                       {seg.percent}% ({seg.count})
                     </span>
                   </div>
@@ -1040,21 +1096,39 @@ export default function IssueReturnManagementPage() {
                 </p>
               </div>
 
-              <span className="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 shrink-0">
-                <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>{currentConfig.compliance.onTimePercent}% Compliant</span>
-              </span>
+              {currentConfig.compliance.onTimeCount + currentConfig.compliance.overdueCount === 0 ? (
+                <span className="px-3 py-1 rounded-xl bg-[#F5F6FC] text-[#737995] border border-[#E7E8F1] text-xs font-semibold shrink-0">
+                  Awaiting Loans
+                </span>
+              ) : (
+                <span
+                  className={`px-3 py-1 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 tabular-nums ${
+                    currentConfig.compliance.overdueCount > 0
+                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  <span>{currentConfig.compliance.onTimePercent}% Compliant</span>
+                </span>
+              )}
             </div>
 
             {/* Metric Bars */}
-            <div className="space-y-4 mt-5">
+            <div className="space-y-4 mt-5 tabular-nums">
               {/* Metric 1 */}
               <div>
-                <div className="flex items-center justify-between text-xs font-bold pb-1.5">
+                <div className="flex items-center justify-between text-xs font-semibold pb-1.5">
                   <span className="text-[#171B35]">Returned On-Time or Currently Within Due Window</span>
-                  <span className="text-emerald-600 font-extrabold">
+                  <span
+                    className={
+                      currentConfig.compliance.onTimeCount > 0
+                        ? 'text-emerald-600 font-bold'
+                        : 'text-[#737995] font-semibold'
+                    }
+                  >
                     {currentConfig.compliance.onTimeCount} Loans ({currentConfig.compliance.onTimePercent}%)
                   </span>
                 </div>
@@ -1120,8 +1194,16 @@ export default function IssueReturnManagementPage() {
             {/* Equipment Rank Rows */}
             <div className="space-y-3 pt-2">
               {currentConfig.frequentEquipment.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[#737995]">
-                  No equipment has been issued yet.
+                <div className="py-10 px-4 text-center flex flex-col items-center justify-center">
+                  <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                  </div>
+                  <p className="text-xs font-semibold text-[#171B35]">No Equipment Issued Yet</p>
+                  <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
+                    Once bookings are approved and checked out at the Issue Desk, your most active campus gear will rank here.
+                  </p>
                 </div>
               ) : (
                 currentConfig.frequentEquipment.map((eq) => (
