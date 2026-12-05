@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -35,6 +35,17 @@ export default function AdminLayout({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [overdueCount, setOverdueCount] = useState(0);
+  const notificationMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notificationMenuRef.current && !notificationMenuRef.current.contains(event.target as Node)) {
+        setNotificationsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     const initialState = authStore.getState();
@@ -230,7 +241,7 @@ export default function AdminLayout({
             </div>
             <span className="text-slate-400 group-hover:text-white transition-all text-xs font-bold">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
               </svg>
             </span>
           </Link>
@@ -252,14 +263,15 @@ export default function AdminLayout({
               </svg>
             </button>
 
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F5F6FC] border border-[#E7E8F1] text-[#171B35] rounded-xl text-xs font-bold shadow-2xs">
-              <svg className="w-4 h-4 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F5F6FC] border border-[#E7E8F1] text-[#171B35] rounded-xl text-xs font-semibold shadow-2xs"
+              title={`Active Institutional Partition: ${adminUniversityName}`}
+            >
+              <svg className="w-4 h-4 text-[#6338E8] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
               </svg>
-              <span className="max-w-[140px] sm:max-w-[200px] md:max-w-xs truncate">{adminUniversityName}</span>
-              <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-              </svg>
+              <span className="max-w-[160px] sm:max-w-[240px] truncate">{adminUniversityName}</span>
+              <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
             </div>
 
             {/* Registration Code Pill */}
@@ -287,7 +299,7 @@ export default function AdminLayout({
             </div>
 
             {/* Notification Bell */}
-            <div className="relative">
+            <div className="relative" ref={notificationMenuRef}>
               <button
                 type="button"
                 onClick={() => setNotificationsOpen(!notificationsOpen)}
@@ -295,7 +307,9 @@ export default function AdminLayout({
                 title="Notifications"
               >
                 <BellIcon size={18} />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#6338E8] ring-2 ring-white" />
+                {(pendingCount > 0 || overdueCount > 0) && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#6338E8] ring-2 ring-white" />
+                )}
               </button>
 
               {notificationsOpen && (

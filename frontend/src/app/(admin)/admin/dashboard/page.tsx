@@ -22,7 +22,7 @@ export default function AdminDashboardPage() {
   const [hoveredTrendIndex, setHoveredTrendIndex] = useState<number | null>(null);
 
   // Inline approval / decline handling for Pending Queue
-  const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
+  const [actionBanner, setActionBanner] = useState<{ text: string; tone: 'approved' | 'declined' } | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -68,15 +68,15 @@ export default function AdminDashboardPage() {
   const handleApprove = (bookingId: string) => {
     const ok = bookingStore.approveBooking(bookingId, 'Cleared and approved by facility administrator.');
     if (ok) {
-      setActionSuccessMessage('Booking approved successfully!');
-      setTimeout(() => setActionSuccessMessage(null), 4000);
+      setActionBanner({ text: 'Booking approved and cleared for pickup.', tone: 'approved' });
+      setTimeout(() => setActionBanner(null), 4000);
     }
   };
 
   const handleDecline = (bookingId: string) => {
     bookingStore.rejectBooking(bookingId, 'Requested time slot has high schedule contention.');
-    setActionSuccessMessage('Booking request declined.');
-    setTimeout(() => setActionSuccessMessage(null), 4000);
+    setActionBanner({ text: 'Booking request declined and logged.', tone: 'declined' });
+    setTimeout(() => setActionBanner(null), 4000);
   };
 
   // Trend dataset matrix: dynamic from real bookings for real admins
@@ -311,22 +311,149 @@ export default function AdminDashboardPage() {
   const recentBookingsList = bookings.slice(0, 5);
   const totalStatusRecords = bookings.length;
   const pct = (count: number) => (totalStatusRecords > 0 ? Math.round((count / totalStatusRecords) * 100) : 0);
+  const activeCategoryTiersCount = fleetCategories.filter((c) => c.total > 0).length;
+  const maxTrendBookings = Math.max(...trendData.points.map((p) => p.bookings), 0);
+  const yAxisMax = Math.max(5, Math.ceil(maxTrendBookings / 5) * 5);
 
+  if (!mounted) {
+    return (
+      <div className="space-y-6 pb-12 animate-pulse">
+        <div className="h-16 bg-white/80 rounded-2xl border border-[#E7E8F1]" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          {Array.from({ length: 7 }).map((_, idx) => (
+            <div key={idx} className="h-24 bg-white/80 rounded-2xl border border-[#E7E8F1]" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="h-80 bg-white/80 rounded-2xl border border-[#E7E8F1]" />
+          <div className="h-80 bg-white/80 rounded-2xl border border-[#E7E8F1]" />
+        </div>
+      </div>
+    );
+  }
+
+  const kpiCards = [
+    {
+      label: 'RESOURCES',
+      value: totalResourcesCount,
+      sub: `${totalUnitsTracked} units tracked`,
+      href: '/admin/resources',
+      accent: 'text-[#6338E8]',
+      iconBg: 'bg-[#EDE9FE] text-[#6338E8]',
+      borderHover: 'hover:border-[#6338E8]/40',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 17 12 22 22 17" />
+          <polyline points="2 12 12 17 22 12" />
+        </svg>
+      ),
+    },
+    {
+      label: 'AVAILABLE',
+      value: availableUnits,
+      sub: 'Ready for checkout',
+      href: '/admin/inventory',
+      accent: 'text-emerald-600',
+      iconBg: 'bg-emerald-50 text-emerald-600',
+      borderHover: 'hover:border-emerald-300',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+          <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+      ),
+    },
+    {
+      label: 'BOOKED',
+      value: bookedCount,
+      sub: 'Active loans',
+      href: '/admin/issue-return',
+      accent: 'text-amber-600',
+      iconBg: 'bg-amber-50 text-amber-600',
+      borderHover: 'hover:border-amber-300',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+    },
+    {
+      label: 'PENDING',
+      value: pendingCount,
+      sub: 'Require review',
+      href: '/admin/bookings',
+      accent: 'text-blue-600',
+      iconBg: 'bg-blue-50 text-blue-600',
+      borderHover: 'hover:border-blue-300',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      ),
+    },
+    {
+      label: 'APPROVED',
+      value: approvedCount,
+      sub: 'Confirmed slots',
+      href: '/admin/bookings',
+      accent: 'text-[#171B35]',
+      iconBg: 'bg-emerald-50 text-emerald-600',
+      borderHover: 'hover:border-emerald-300',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      ),
+    },
+    {
+      label: 'REJECTED',
+      value: rejectedCount,
+      sub: 'Declined slots',
+      href: '/admin/bookings',
+      accent: 'text-rose-600',
+      iconBg: 'bg-rose-50 text-rose-600',
+      borderHover: 'hover:border-rose-300',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      ),
+    },
+    {
+      label: 'OVERDUE',
+      value: overdueCount,
+      sub: 'Action required',
+      href: '/admin/issue-return/overdue',
+      accent: 'text-rose-600',
+      iconBg: 'bg-rose-50 text-rose-600',
+      borderHover: 'hover:border-rose-300',
+      icon: (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner & Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white/90 backdrop-blur-xs rounded-2xl border border-[#E7E8F1] p-5 sm:p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#6338E8] bg-[#EDE9FE] px-2.5 py-0.5 rounded-full">
-              INSTITUTIONAL ADMIN PORTAL
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#6338E8] bg-[#EDE9FE] px-2.5 py-0.5 rounded-full">
+              Institutional Admin Portal
             </span>
-            <span className="text-[10px] font-semibold text-[#737995]">
+            <span className="text-xs font-medium text-[#737995]">
               &bull; {currentUser?.universityName || 'Registered Institution'}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#171B35] tracking-tight mt-1.5">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-[#171B35] tracking-tight mt-1.5">
             Admin Command Dashboard
           </h1>
           <p className="text-xs sm:text-sm text-[#737995] mt-0.5">
@@ -334,18 +461,21 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto shrink-0">
           <Link
             href="/admin/resources/add"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6338E8] hover:bg-[#5228D0] text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#6338E8] hover:bg-[#5228D0] text-white rounded-xl text-xs font-semibold shadow-sm shadow-[#6338E8]/25 transition cursor-pointer"
           >
-            <span>+</span>
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
             <span>Add New Resource</span>
           </Link>
 
           <Link
             href="/admin/bookings"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-[#E7E8F1] hover:bg-slate-50 text-[#171B35] rounded-xl text-xs font-bold transition shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-[#E7E8F1] hover:border-[#6338E8]/40 hover:bg-[#F5F6FC] text-[#171B35] rounded-xl text-xs font-semibold transition shadow-2xs"
           >
             <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -355,134 +485,71 @@ export default function AdminDashboardPage() {
             </svg>
             <span>Manage Bookings</span>
           </Link>
+
+          <Link
+            href="/admin/issue-return"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-[#F5F6FC] border border-[#E7E8F1] hover:border-[#6338E8]/40 text-[#171B35] rounded-xl text-xs font-semibold transition"
+          >
+            <svg className="w-3.5 h-3.5 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+            </svg>
+            <span>Issue &amp; Return</span>
+          </Link>
         </div>
       </div>
 
-      {actionSuccessMessage && (
-        <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800 flex items-center gap-2 animate-in fade-in">
-          <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12" />
+      {actionBanner && (
+        <div
+          className={`p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 border animate-in fade-in ${
+            actionBanner.tone === 'approved'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+            {actionBanner.tone === 'approved' ? (
+              <polyline points="20 6 9 17 4 12" />
+            ) : (
+              <>
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </>
+            )}
           </svg>
-          <span>{actionSuccessMessage}</span>
+          <span>{actionBanner.text}</span>
         </div>
       )}
 
-      {/* 7 KPI Metric Cards across the Top */}
+      {/* 7 Interactive KPI Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-        {/* Card 1: Resources */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-xs transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black text-[#6338E8] uppercase tracking-wider">RESOURCES</span>
-            <div className="w-7 h-7 rounded-lg bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                <polyline points="2 17 12 22 22 17" />
-                <polyline points="2 12 12 17 22 12" />
-              </svg>
+        {kpiCards.map((kpi) => (
+          <Link
+            key={kpi.label}
+            href={kpi.href}
+            className={`group bg-white p-4 rounded-2xl border border-[#E7E8F1] ${kpi.borderHover} shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${kpi.accent}`}>
+                {kpi.label}
+              </span>
+              <div className={`w-7 h-7 rounded-lg ${kpi.iconBg} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}>
+                {kpi.icon}
+              </div>
             </div>
-          </div>
-          <p className="text-2xl font-black text-[#171B35] mt-1.5">{totalResourcesCount}</p>
-          <p className="text-[10px] text-[#737995] mt-0.5">{totalUnitsTracked} units tracked</p>
-        </div>
-
-        {/* Card 2: Available */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-xs transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black text-[#16A34A] uppercase tracking-wider">AVAILABLE</span>
-            <div className="w-7 h-7 rounded-lg bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                <polyline points="22 4 12 14.01 9 11.01" />
-              </svg>
-            </div>
-          </div>
-          <p className="text-2xl font-black text-[#16A34A] mt-1.5">{availableUnits}</p>
-          <p className="text-[10px] text-[#737995] mt-0.5">Ready for checkout</p>
-        </div>
-
-        {/* Card 3: Booked */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-xs transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black text-[#D97706] uppercase tracking-wider">BOOKED</span>
-            <div className="w-7 h-7 rounded-lg bg-[#FEF3C7] text-[#D97706] flex items-center justify-center">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-          </div>
-          <p className="text-2xl font-black text-[#D97706] mt-1.5">{bookedCount}</p>
-          <p className="text-[10px] text-[#737995] mt-0.5">Active loans</p>
-        </div>
-
-        {/* Card 4: Pending */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-xs transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black text-[#2563EB] uppercase tracking-wider">PENDING</span>
-            <div className="w-7 h-7 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                <line x1="16" y1="2" x2="16" y2="6" />
-                <line x1="8" y1="2" x2="8" y2="6" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-              </svg>
-            </div>
-          </div>
-          <p className="text-2xl font-black text-[#2563EB] mt-1.5">{pendingCount}</p>
-          <p className="text-[10px] text-[#737995] mt-0.5">Require review</p>
-        </div>
-
-        {/* Card 5: Approved */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-xs transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black text-[#16A34A] uppercase tracking-wider">APPROVED</span>
-            <div className="w-7 h-7 rounded-lg bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </div>
-          </div>
-          <p className="text-2xl font-black text-[#171B35] mt-1.5">{approvedCount}</p>
-          <p className="text-[10px] text-[#737995] mt-0.5">Confirmed slots</p>
-        </div>
-
-        {/* Card 6: Rejected */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-xs transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black text-[#EF4444] uppercase tracking-wider">REJECTED</span>
-            <div className="w-7 h-7 rounded-lg bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </div>
-          </div>
-          <p className="text-2xl font-black text-[#EF4444] mt-1.5">{rejectedCount}</p>
-          <p className="text-[10px] text-[#737995] mt-0.5">Declined slots</p>
-        </div>
-
-        {/* Card 7: Overdue */}
-        <div className="bg-white p-3.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-xs transition">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black text-[#EF4444] uppercase tracking-wider">OVERDUE</span>
-            <div className="w-7 h-7 rounded-lg bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-          </div>
-          <p className="text-2xl font-black text-[#EF4444] mt-1.5">{overdueCount}</p>
-          <p className="text-[10px] text-[#737995] mt-0.5">Action required</p>
-        </div>
+            <p className={`text-2xl font-bold tabular-nums mt-2 ${kpi.accent}`}>{kpi.value}</p>
+            <p className="text-[11px] text-[#737995] mt-0.5 truncate">{kpi.sub}</p>
+          </Link>
+        ))}
       </div>
 
       {/* Row 1: Dual Charts (Booking Activity Trends + Category Fleet Distribution) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Booking Activity Trends Dual-Axis Chart */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between space-y-4">
+        <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between space-y-4">
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <line x1="18" y1="20" x2="18" y2="10" />
                     <line x1="12" y1="20" x2="12" y2="4" />
@@ -490,19 +557,19 @@ export default function AdminDashboardPage() {
                   </svg>
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-[#171B35] text-base leading-tight">Booking Activity Trends</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Real-time equipment reservation velocity and slot utilization.</p>
+                  <h3 className="font-bold text-[#171B35] text-base leading-tight">Booking Activity Trends</h3>
+                  <p className="text-xs text-[#737995] mt-0.5">Reservation velocity &amp; slot utilization</p>
                 </div>
               </div>
 
               {/* Daily / Weekly / Monthly Switcher */}
-              <div className="bg-[#F5F6FC] p-1 rounded-xl flex items-center gap-1 self-start sm:self-auto shrink-0">
+              <div className="bg-[#F5F6FC] p-1 rounded-xl flex items-center gap-1 self-start sm:self-auto shrink-0 border border-[#E7E8F1]">
                 {(['daily', 'weekly', 'monthly'] as const).map((tf) => (
                   <button
                     key={tf}
                     type="button"
                     onClick={() => setTrendTimeframe(tf)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold capitalize transition cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
                       trendTimeframe === tf
                         ? 'bg-[#6338E8] text-white shadow-2xs'
                         : 'text-[#737995] hover:text-[#171B35]'
@@ -515,119 +582,169 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Subheader Legend */}
-            <div className="flex items-center gap-5 pt-3 pb-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#6338E8]" />
-                <span className="font-semibold text-[#171B35]">Bookings (Count)</span>
+            <div className="flex items-center justify-between pt-3.5 pb-2 text-xs">
+              <div className="flex items-center gap-5">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-[#6338E8]" />
+                  <span className="font-semibold text-[#171B35]">Bookings (Count)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full border-2 border-[#8B5CF6] bg-white" />
+                  <span className="font-medium text-[#737995]">Utilization (%)</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#C4B5FD]" />
-                <span className="font-semibold text-[#737995]">Slot Utilization (%)</span>
+              <div className="hidden sm:flex items-center gap-3 text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                <span>Left: Count</span>
+                <span>Right: %</span>
               </div>
             </div>
 
-            {/* Dual Axis SVG Graph */}
-            <div className="relative pt-4 pb-2">
-              <div className="flex items-center justify-between text-[10px] text-[#94A3B8] font-bold px-1 mb-1">
-                <span>Bookings</span>
-                <span>Utilization</span>
-              </div>
-
-              <div className="relative h-48 w-full">
-                {/* Horizontal grid lines */}
-                {[100, 80, 60, 40, 20, 0].map((val) => (
-                  <div
-                    key={val}
-                    className="absolute w-full flex items-center justify-between text-[9px] font-mono text-[#94A3B8]"
-                    style={{ bottom: `${(val / 100) * 100}%` }}
-                  >
-                    <span>{val / 10}</span>
-                    <div className="w-full mx-2 border-b border-dashed border-slate-100" />
-                    <span>{val}%</span>
-                  </div>
-                ))}
-
-                {/* Bars & SVG Spline */}
-                <div className="absolute inset-0 flex items-end justify-between px-6 z-10">
-                  {trendData.points.map((pt, idx) => {
-                    const barHeightPct = (pt.bookings / 10) * 100;
-                    const isHovered = hoveredTrendIndex === idx;
-
-                    return (
-                      <div
-                        key={pt.label}
-                        onMouseEnter={() => setHoveredTrendIndex(idx)}
-                        onMouseLeave={() => setHoveredTrendIndex(null)}
-                        className="flex-1 flex flex-col items-center justify-end h-full group relative cursor-pointer"
-                      >
-                        {/* Tooltip on hover */}
-                        {isHovered && (
-                          <div className="absolute -top-10 bg-[#171B35] text-white text-[10px] font-bold py-1 px-2.5 rounded-lg shadow-lg whitespace-nowrap z-30">
-                            {pt.bookings} Bookings ({pt.util}% utilization)
-                          </div>
-                        )}
-
-                        <span className="text-[11px] font-black text-[#171B35] mb-1">
-                          {pt.bookings}
-                        </span>
-
-                        <div
-                          style={{ height: `${Math.max(barHeightPct, 6)}%` }}
-                          className="w-7 sm:w-9 rounded-t-lg bg-gradient-to-t from-[#6338E8] to-[#818CF8] shadow-2xs group-hover:brightness-110 transition-all duration-200"
-                        />
-
-                        <span className="text-[11px] font-bold text-[#737995] pt-2">
-                          {pt.label}
-                        </span>
-                      </div>
-                    );
-                  })}
+            {/* Clean Dual-Axis Chart Plot Area (zero label/dot collisions) */}
+            <div className="pt-2 pb-1">
+              <div className="flex items-stretch gap-2">
+                {/* Left Y-Axis Scale */}
+                <div className="w-7 h-44 flex flex-col justify-between items-end text-[10px] font-mono text-[#94A3B8] select-none py-0.5 shrink-0">
+                  {[1, 0.8, 0.6, 0.4, 0.2, 0].map((ratio) => (
+                    <span key={ratio} className="leading-none">
+                      {Math.round(yAxisMax * ratio)}
+                    </span>
+                  ))}
                 </div>
 
-                {/* Spline Overlay SVG */}
-                <svg className="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible" preserveAspectRatio="none">
-                  {/* Spline line */}
-                  <path
-                    d={
-                      trendData.points.reduce((acc, pt, i) => {
-                        const total = trendData.points.length;
-                        const x = ((i + 0.5) / total) * 100;
-                        const y = 100 - pt.util;
-                        return i === 0 ? `M ${x}% ${y}%` : `${acc} L ${x}% ${y}%`;
-                      }, '')
-                    }
-                    fill="none"
-                    stroke="#8B5CF6"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Circular Nodes */}
-                  {trendData.points.map((pt, i) => {
-                    const total = trendData.points.length;
-                    const x = ((i + 0.5) / total) * 100;
-                    const y = 100 - pt.util;
-                    return (
-                      <circle
-                        key={i}
-                        cx={`${x}%`}
-                        cy={`${y}%`}
-                        r="4"
-                        fill="#FFFFFF"
-                        stroke="#6338E8"
-                        strokeWidth="2.5"
+                {/* Inner Plot Box */}
+                <div className="relative flex-1 h-44 border-b border-slate-200">
+                  {/* Subtle Dashed Gridlines */}
+                  <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                    {[100, 80, 60, 40, 20, 0].map((pctTick) => (
+                      <div
+                        key={pctTick}
+                        className={`w-full ${pctTick === 0 ? '' : 'border-t border-dashed border-slate-100'}`}
                       />
-                    );
-                  })}
-                </svg>
+                    ))}
+                  </div>
+
+                  {trendData.totalBookings === 0 ? (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                      <div className="w-10 h-10 rounded-xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2">
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+                        </svg>
+                      </div>
+                      <p className="text-xs font-semibold text-[#171B35]">
+                        No Reservations Recorded Yet
+                      </p>
+                      <p className="text-[11px] text-[#737995] mt-0.5 max-w-xs">
+                        Add campus equipment and share your institution code with students to populate live booking telemetry.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Bars */}
+                      <div className="absolute inset-0 flex items-end justify-between px-2 sm:px-4 z-10">
+                        {trendData.points.map((pt, idx) => {
+                          const barHeightPct = pt.bookings > 0 ? Math.max((pt.bookings / yAxisMax) * 100, 8) : 0;
+                          const isHovered = hoveredTrendIndex === idx;
+
+                          return (
+                            <div
+                              key={pt.label}
+                              onMouseEnter={() => setHoveredTrendIndex(idx)}
+                              onMouseLeave={() => setHoveredTrendIndex(null)}
+                              className="flex-1 flex flex-col items-center justify-end h-full group relative cursor-pointer"
+                            >
+                              {isHovered && (
+                                <div className="absolute -top-9 bg-[#171B35] text-white text-[10px] font-semibold py-1 px-2.5 rounded-lg shadow-lg whitespace-nowrap z-30">
+                                  {pt.label}: {pt.bookings} booking(s) · {pt.util}%
+                                </div>
+                              )}
+
+                              {pt.bookings > 0 && (
+                                <span className="text-[10px] font-mono font-semibold text-[#171B35] mb-1">
+                                  {pt.bookings}
+                                </span>
+                              )}
+
+                              <div
+                                style={{ height: `${barHeightPct}%` }}
+                                className={`w-6 sm:w-8 rounded-t-lg transition-all duration-200 ${
+                                  pt.bookings > 0
+                                    ? 'bg-gradient-to-t from-[#6338E8] to-[#818CF8] shadow-2xs group-hover:brightness-110'
+                                    : 'bg-slate-200/70 h-1'
+                                }`}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Utilization Polyline SVG (ViewBox 0..100 so lines scale crisply without oval dots) */}
+                      <svg
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        className="absolute inset-0 w-full h-full pointer-events-none z-20"
+                      >
+                        <polyline
+                          fill="none"
+                          stroke="#8B5CF6"
+                          strokeWidth="1.8"
+                          vectorEffect="non-scaling-stroke"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          points={trendData.points
+                            .map((pt, i) => {
+                              const x = ((i + 0.5) / trendData.points.length) * 100;
+                              const y = Math.min(96, Math.max(4, 100 - pt.util));
+                              return `${x},${y}`;
+                            })
+                            .join(' ')}
+                        />
+                      </svg>
+
+                      {/* Crisp HTML Circular Nodes (never stretch with aspect ratio) */}
+                      <div className="absolute inset-0 pointer-events-none z-20">
+                        {trendData.points.map((pt, i) => {
+                          const xPct = ((i + 0.5) / trendData.points.length) * 100;
+                          const yPct = Math.min(96, Math.max(4, 100 - pt.util));
+                          return (
+                            <span
+                              key={pt.label}
+                              className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white border-2 border-[#6338E8] shadow-2xs"
+                              style={{ left: `${xPct}%`, top: `${yPct}%` }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Right Y-Axis Scale (%) */}
+                <div className="w-9 h-44 flex flex-col justify-between items-start text-[10px] font-mono text-[#94A3B8] select-none py-0.5 shrink-0">
+                  {[100, 80, 60, 40, 20, 0].map((val) => (
+                    <span key={val} className="leading-none">
+                      {val}%
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Clean Separated X-Axis Labels Row */}
+              <div className="flex items-center pl-9 pr-11 mt-2">
+                {trendData.points.map((pt) => (
+                  <span
+                    key={pt.label}
+                    className="flex-1 text-center text-[11px] font-semibold text-[#737995]"
+                  >
+                    {pt.label}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
 
           {/* Footer Metrics */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-[#737995]">
-            <div className="flex items-center gap-1.5 font-bold text-[#171B35]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs text-[#737995]">
+            <div className="flex items-center gap-2 font-semibold text-[#171B35] tabular-nums">
               <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                 <line x1="16" y1="2" x2="16" y2="6" />
@@ -636,24 +753,27 @@ export default function AdminDashboardPage() {
               </svg>
               <span>Total in view: {trendData.totalBookings} bookings</span>
               <span className="text-slate-300">|</span>
-              <span className="text-[#737995] font-semibold">Avg. utilization: {trendData.avgUtil}%</span>
+              <span className="text-[#737995] font-medium">Avg. utilization: {trendData.avgUtil}%</span>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#EDE9FE] text-[#6338E8] font-bold text-[11px] self-start sm:self-auto">
+            <Link
+              href="/admin/analytics"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#6338E8] font-semibold text-[11px] self-start sm:self-auto transition"
+            >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
               </svg>
-              <span>Live Institutional Telemetry</span>
-            </div>
+              <span>Full Analytics &rarr;</span>
+            </Link>
           </div>
         </div>
 
         {/* Right: Category Fleet Distribution */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between space-y-4">
+        <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between space-y-4">
           <div>
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
                     <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
@@ -661,33 +781,45 @@ export default function AdminDashboardPage() {
                   </svg>
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-[#171B35] text-base leading-tight">Category Fleet Distribution</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Capacity &amp; utilization across all 6 equipment categories</p>
+                  <h3 className="font-bold text-[#171B35] text-base leading-tight">Category Fleet Distribution</h3>
+                  <p className="text-xs text-[#737995] mt-0.5">Capacity &amp; utilization across equipment tiers</p>
                 </div>
               </div>
 
-              <span className="px-2.5 py-1 bg-[#EFF6FF] text-[#2563EB] font-bold text-xs rounded-xl border border-[#BFDBFE] shrink-0">
-                6 Active Tiers
+              <span className="px-2.5 py-1 bg-[#EFF6FF] text-[#2563EB] font-semibold text-xs rounded-xl border border-[#BFDBFE] shrink-0 tabular-nums">
+                {activeCategoryTiersCount}/{fleetCategories.length} Populated
               </span>
             </div>
 
-            {/* 6 Category Rows */}
-            <div className="space-y-3.5 pt-3">
+            {/* Category Rows */}
+            <div className="space-y-3.5 pt-3.5">
               {fleetCategories.map((cat) => (
-                <div key={cat.name} className="space-y-1.5 text-xs">
+                <Link
+                  key={cat.name}
+                  href={`/admin/resources?category=${encodeURIComponent(cat.name)}`}
+                  className="block space-y-1.5 text-xs group rounded-xl p-1 -mx-1 hover:bg-[#F5F6FC]/70 transition"
+                >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 font-bold text-[#171B35]">
-                      <div className="w-6 h-6 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0">
+                    <div className="flex items-center gap-2 font-semibold text-[#171B35] group-hover:text-[#6338E8] transition">
+                      <div className="w-7 h-7 rounded-lg bg-[#F5F6FC] border border-[#E7E8F1] flex items-center justify-center shrink-0">
                         {cat.icon}
                       </div>
                       <span>{cat.name}</span>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <span className="text-[11px] text-[#737995] font-semibold">
+                    <div className="flex items-center gap-2.5 tabular-nums">
+                      <span className="text-[11px] text-[#737995] font-medium">
                         {cat.inUse} in use / {cat.total} total
                       </span>
-                      <span className="px-2 py-0.5 rounded-lg bg-[#DCFCE7] text-[#16A34A] font-bold text-[10px]">
+                      <span
+                        className={`px-2 py-0.5 rounded-lg font-semibold text-[10px] ${
+                          cat.total === 0
+                            ? 'bg-slate-100 text-[#737995]'
+                            : cat.loadPercent >= 70
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-[#DCFCE7] text-[#16A34A]'
+                        }`}
+                      >
                         {cat.loadPercent}% load
                       </span>
                     </div>
@@ -696,18 +828,20 @@ export default function AdminDashboardPage() {
                   {/* Progress Bar */}
                   <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#2563EB] transition-all duration-300"
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        cat.loadPercent >= 70 ? 'bg-amber-500' : 'bg-[#6338E8]'
+                      }`}
                       style={{ width: `${Math.max(cat.loadPercent, cat.inUse > 0 ? 5 : 0)}%` }}
                     />
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
             <span>Audited across active campus fleet</span>
-            <Link href="/admin/resources" className="text-[#6338E8] font-bold hover:underline">
+            <Link href="/admin/resources" className="text-[#6338E8] font-semibold hover:underline">
               View Fleet Catalogue &rarr;
             </Link>
           </div>
@@ -839,10 +973,12 @@ export default function AdminDashboardPage() {
               </Link>
             </div>
 
-            {/* 3 Alerts */}
+            {/* 3 Clickable Alert Cards */}
             <div className="space-y-3 pt-2">
-              {/* Alert 1: Overdue Items */}
-              <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FEE2E2] flex items-center justify-between gap-3">
+              <Link
+                href="/admin/issue-return/overdue"
+                className="p-3.5 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2]/60 border border-[#FEE2E2] flex items-center justify-between gap-3 transition"
+              >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center shrink-0">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -850,7 +986,7 @@ export default function AdminDashboardPage() {
                     </svg>
                   </div>
                   <div>
-                    <h4 className="font-bold text-xs text-[#171B35]">Overdue Items</h4>
+                    <h4 className="font-semibold text-xs text-[#171B35]">Overdue Items</h4>
                     <p className="text-[11px] text-[#737995] mt-0.5">
                       {overdueCount === 0
                         ? 'No overdue items at the moment.'
@@ -859,13 +995,15 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <span className="w-6 h-6 rounded-full bg-[#FEE2E2] text-[#EF4444] font-black text-xs flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#FEE2E2] text-[#EF4444] font-bold tabular-nums text-xs flex items-center justify-center shrink-0">
                   {overdueCount}
                 </span>
-              </div>
+              </Link>
 
-              {/* Alert 2: Pending Approvals */}
-              <div className="p-3.5 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-between gap-3">
+              <Link
+                href="/admin/bookings"
+                className="p-3.5 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE]/60 border border-[#DBEAFE] flex items-center justify-between gap-3 transition"
+              >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -875,7 +1013,7 @@ export default function AdminDashboardPage() {
                     </svg>
                   </div>
                   <div>
-                    <h4 className="font-bold text-xs text-[#171B35]">Pending Approvals</h4>
+                    <h4 className="font-semibold text-xs text-[#171B35]">Pending Approvals</h4>
                     <p className="text-[11px] text-[#737995] mt-0.5">
                       {pendingCount === 0
                         ? 'All pending requests cleared.'
@@ -884,13 +1022,15 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <span className="w-6 h-6 rounded-full bg-[#DBEAFE] text-[#2563EB] font-black text-xs flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#DBEAFE] text-[#2563EB] font-bold tabular-nums text-xs flex items-center justify-center shrink-0">
                   {pendingCount}
                 </span>
-              </div>
+              </Link>
 
-              {/* Alert 3: Maintenance / Servicing */}
-              <div className="p-3.5 rounded-xl bg-[#FAF5FF] border border-[#F3E8FF] flex items-center justify-between gap-3">
+              <Link
+                href="/admin/inventory"
+                className="p-3.5 rounded-xl bg-[#FAF5FF] hover:bg-[#F3E8FF]/80 border border-[#F3E8FF] flex items-center justify-between gap-3 transition"
+              >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-[#F3E8FF] text-[#6338E8] flex items-center justify-center shrink-0">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -898,7 +1038,7 @@ export default function AdminDashboardPage() {
                     </svg>
                   </div>
                   <div>
-                    <h4 className="font-bold text-xs text-[#171B35]">Maintenance / Servicing</h4>
+                    <h4 className="font-semibold text-xs text-[#171B35]">Maintenance / Servicing</h4>
                     <p className="text-[11px] text-[#737995] mt-0.5">
                       {maintenanceCount === 0
                         ? 'All resources are operational.'
@@ -907,10 +1047,10 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <span className="w-6 h-6 rounded-full bg-[#F3E8FF] text-[#6338E8] font-black text-xs flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#F3E8FF] text-[#6338E8] font-bold tabular-nums text-xs flex items-center justify-center shrink-0">
                   {maintenanceCount}
                 </span>
-              </div>
+              </Link>
             </div>
           </div>
 
@@ -1206,10 +1346,13 @@ export default function AdminDashboardPage() {
                 <div key={pb.id} className="p-4 rounded-2xl border border-[#E7E8F1] bg-white space-y-3.5 mt-3 shadow-2xs">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-[#EFF6FF] text-[#2563EB] font-bold text-xs border border-[#BFDBFE]">
+                      <Link
+                        href={`/admin/bookings/${pb.id}`}
+                        className="px-2.5 py-0.5 rounded-lg bg-[#EFF6FF] text-[#2563EB] font-mono font-bold text-xs border border-[#BFDBFE] hover:underline"
+                      >
                         {pb.bookingReference}
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] font-bold text-xs inline-flex items-center gap-1">
+                      </Link>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] font-semibold text-xs inline-flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
                         <span>Pending</span>
                       </span>
