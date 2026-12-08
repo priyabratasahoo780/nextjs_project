@@ -139,9 +139,12 @@ export const register = async (req: Request, res: Response, next: NextFunction):
           role: user.role,
           department: user.department,
           studentOrEmployeeId: user.studentOrEmployeeId,
+          phone: user.phone,
+          profileImage: user.profileImage,
           universityCode: user.universityCode,
           universityName: user.universityName,
           accountStatus: user.accountStatus,
+          createdAt: user.createdAt,
         },
       }, `${user.role === 'ADMIN' ? 'Admin' : 'User'} account created successfully. Your University Campus ID is: ${finalUniversityCode}`)
     );
@@ -190,9 +193,11 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
           department: user.department,
           studentOrEmployeeId: user.studentOrEmployeeId,
           phone: user.phone,
+          profileImage: user.profileImage,
           universityCode: user.universityCode,
           universityName: user.universityName,
           accountStatus: user.accountStatus,
+          createdAt: user.createdAt,
         },
       }, 'Login successful.')
     );

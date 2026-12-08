@@ -138,7 +138,10 @@ function LoginFormContent() {
         role: mappedRole,
         department: user.department || 'General',
         studentOrEmployeeId: user.studentOrEmployeeId || '',
+        phone: user.phone || '',
         phoneNumber: user.phone || '',
+        avatarUrl: user.profileImage || '',
+        profileImage: user.profileImage || '',
         universityCode: user.universityCode,
         universityName: user.universityName,
         isActive: user.accountStatus !== 'SUSPENDED',
@@ -287,7 +290,7 @@ function LoginFormContent() {
             className={`w-full px-3.5 py-2.5 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
               fieldErrors.email
                 ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
-                : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                : 'border-slate-300 focus:ring-2 focus:ring-[#6338E8] focus:border-transparent'
             }`}
           />
           {fieldErrors.email && (
@@ -307,7 +310,7 @@ function LoginFormContent() {
             </label>
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-blue-600 hover:text-blue-500"
+              className="text-xs font-semibold text-[#6338E8] hover:text-[#5228D3]"
             >
               Forgot password?
             </Link>
@@ -323,7 +326,7 @@ function LoginFormContent() {
             className={`w-full px-3.5 py-2.5 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
               fieldErrors.password
                 ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
-                : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                : 'border-slate-300 focus:ring-2 focus:ring-[#6338E8] focus:border-transparent'
             }`}
           />
           {fieldErrors.password && (

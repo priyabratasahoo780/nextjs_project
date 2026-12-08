@@ -44,7 +44,6 @@ function RegisterFormContent() {
   } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Handle URL query parameter `?role=admin`
   useEffect(() => {
     const roleParam = searchParams.get('role');
     if (roleParam?.toLowerCase() === 'admin') {
@@ -254,7 +253,10 @@ function RegisterFormContent() {
         role: mappedRole,
         department: user.department || 'General',
         studentOrEmployeeId: user.studentOrEmployeeId || '',
+        phone: user.phone || '',
         phoneNumber: user.phone || '',
+        avatarUrl: user.profileImage || '',
+        profileImage: user.profileImage || '',
         universityCode: user.universityCode,
         universityName: user.universityName,
         isActive: user.accountStatus !== 'SUSPENDED',
@@ -272,7 +274,6 @@ function RegisterFormContent() {
       fetchIssuesFromApi();
 
       if (user.role === 'ADMIN') {
-        // Show celebration / code modal with copy button
         setCreatedAdminInfo({
           code: user.universityCode,
           name: user.universityName,
@@ -359,7 +360,7 @@ function RegisterFormContent() {
           }}
           className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
             selectedRole === 'USER'
-              ? 'bg-white text-blue-600 shadow-sm'
+              ? 'bg-white text-[#6338E8] shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -413,7 +414,7 @@ function RegisterFormContent() {
             className={`w-full px-3.5 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
               fieldErrors.name
                 ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
-                : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                : 'border-slate-300 focus:ring-2 focus:ring-[#6338E8] focus:border-transparent'
             }`}
           />
           {fieldErrors.name && (
@@ -441,7 +442,7 @@ function RegisterFormContent() {
             className={`w-full px-3.5 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
               fieldErrors.email
                 ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
-                : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                : 'border-slate-300 focus:ring-2 focus:ring-[#6338E8] focus:border-transparent'
             }`}
           />
           {fieldErrors.email && (
@@ -498,7 +499,7 @@ function RegisterFormContent() {
               <button
                 type="button"
                 onClick={handleFillDemoUni}
-                className="text-[11px] text-blue-600 underline font-medium hover:text-blue-800 cursor-pointer"
+                className="text-[11px] text-[#6338E8] underline font-semibold hover:text-[#5228D3] cursor-pointer"
               >
                 Use Demo Code (UNI-SWARNIM-2026)
               </button>
@@ -514,7 +515,7 @@ function RegisterFormContent() {
                 className={`w-full uppercase font-mono px-3.5 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
                   fieldErrors.universityCode
                     ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
-                    : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                    : 'border-slate-300 focus:ring-2 focus:ring-[#6338E8] focus:border-transparent'
                 }`}
               />
               {verifyingUni && (
@@ -559,7 +560,7 @@ function RegisterFormContent() {
               value={formData.department}
               onChange={handleChange}
               placeholder="Computer Science"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs transition"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6338E8] focus:border-transparent text-xs transition"
             />
           </div>
 
@@ -574,7 +575,7 @@ function RegisterFormContent() {
               value={formData.studentOrEmployeeId}
               onChange={handleChange}
               placeholder={selectedRole === 'ADMIN' ? 'EMP-4001' : 'CS-2024-8831'}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs transition"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6338E8] focus:border-transparent text-xs transition"
             />
           </div>
         </div>
@@ -637,7 +638,7 @@ function RegisterFormContent() {
               className={`w-full px-3 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
                 fieldErrors.password
                   ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
-                  : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                  : 'border-slate-300 focus:ring-2 focus:ring-[#6338E8] focus:border-transparent'
               }`}
             />
             {fieldErrors.password && (
@@ -664,7 +665,7 @@ function RegisterFormContent() {
               className={`w-full px-3 py-2 rounded-lg border text-slate-900 placeholder:text-slate-400 focus:outline-none text-sm transition ${
                 fieldErrors.confirmPassword
                   ? 'border-red-400 focus:ring-2 focus:ring-red-400 bg-red-50/20'
-                  : 'border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                  : 'border-slate-300 focus:ring-2 focus:ring-[#6338E8] focus:border-transparent'
               }`}
             />
             {fieldErrors.confirmPassword && (
@@ -681,10 +682,10 @@ function RegisterFormContent() {
         <button
           type="submit"
           disabled={loading}
-          className={`w-full py-2.5 px-4 text-white font-medium rounded-lg text-sm shadow-sm transition duration-150 ease-in-out cursor-pointer mt-3 disabled:opacity-60 ${
+          className={`w-full py-2.5 px-4 text-white font-bold rounded-xl text-xs shadow-md transition duration-150 ease-in-out cursor-pointer mt-3 disabled:opacity-60 ${
             selectedRole === 'ADMIN'
-              ? 'bg-amber-600 hover:bg-amber-700'
-              : 'bg-blue-600 hover:bg-blue-700'
+              ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
+              : 'bg-gradient-to-r from-[#6338E8] to-[#8B5CF6] hover:from-[#5228D3] hover:to-[#7C3AED] shadow-[#6338E8]/20'
           }`}
         >
           {loading
@@ -693,10 +694,10 @@ function RegisterFormContent() {
         </button>
       </form>
 
-      <div className="mt-6 pt-4 border-t border-slate-100 text-center text-sm text-slate-600">
-        Already have an account?{' '}
-        <Link href={`/login?role=${selectedRole.toLowerCase()}`} className="font-semibold text-blue-600 hover:text-blue-500">
-          Sign in
+      <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+        <span>Already have an account?</span>
+        <Link href={`/login?role=${selectedRole.toLowerCase()}`} className="font-bold text-[#6338E8] hover:text-[#5228D3]">
+          Sign in &rarr;
         </Link>
       </div>
     </div>
