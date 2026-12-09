@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { QrCodeIcon, SearchIcon, AlertTriangleIcon } from '@/components/ui/icons';
 
 interface ScanReferenceModalProps {
@@ -169,13 +170,13 @@ export default function ScanReferenceModal({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F1226]/60 backdrop-blur-sm p-3 sm:p-5 animate-modal-backdrop">
+      <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-[0_24px_70px_rgba(23,26,53,0.32)] border border-[#DDD6FE]/80 overflow-hidden animate-modal-panel">
         {/* Header */}
-        <div className="bg-[#171A35] text-white p-5 sm:p-6 flex items-start justify-between">
+        <div className="bg-gradient-to-r from-[#171A35] via-[#2B2058] to-[#5B32E8] text-white p-5 sm:p-6 flex items-start justify-between shrink-0">
           <div>
             <div className="flex items-center gap-2 text-[#A5B4FC] text-xs font-bold uppercase tracking-wider">
               <QrCodeIcon size={16} />
@@ -205,7 +206,7 @@ export default function ScanReferenceModal({
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           {error && (
             <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 text-xs font-semibold flex items-center gap-2">
               <AlertTriangleIcon size={16} className="shrink-0 text-rose-600" />
@@ -329,6 +330,7 @@ export default function ScanReferenceModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

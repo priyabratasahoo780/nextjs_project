@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Booking } from '@/types/booking';
 import { issueReturnStore } from '@/store/issue-return-store';
 import { authStore } from '@/store/auth-store';
@@ -87,7 +88,7 @@ export default function IssueModal({ booking, isOpen, onClose, onSuccess }: Issu
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, isSubmitting, dispatchedRef, onClose]);
 
-  if (!isOpen || !booking) return null;
+  if (!isOpen || !booking || typeof document === 'undefined') return null;
 
   const verifiedCount = Object.values(checkedSteps).filter(Boolean).length;
 
@@ -132,16 +133,16 @@ export default function IssueModal({ booking, isOpen, onClose, onSuccess }: Issu
 
   const recipientInitial = (booking.userName || 'S').trim().charAt(0).toUpperCase();
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1226]/55 backdrop-blur-sm p-4 overflow-y-auto animate-modal-backdrop"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F1226]/60 backdrop-blur-sm p-3 sm:p-5 animate-modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting && !dispatchedRef) onClose();
       }}
     >
-      <div className="bg-white rounded-3xl max-w-xl w-full shadow-[0_24px_70px_rgba(23,26,53,0.28)] border border-[#DDD6FE]/80 overflow-hidden animate-modal-panel my-auto">
-        {/* Modal Header */}
-        <div className="relative bg-gradient-to-r from-[#171A35] via-[#2B2058] to-[#5B32E8] text-white px-6 py-5 flex items-start justify-between overflow-hidden">
+      <div className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-[0_24px_70px_rgba(23,26,53,0.32)] border border-[#DDD6FE]/80 overflow-hidden animate-modal-panel">
+        {/* Pinned Modal Header */}
+        <div className="relative bg-gradient-to-r from-[#171A35] via-[#2B2058] to-[#5B32E8] text-white px-6 py-4.5 flex items-start justify-between shrink-0 overflow-hidden">
           <div className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-white/10 blur-2xl" />
           <div className="relative z-10">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[#E9D5FF] text-[10px] font-bold uppercase tracking-wider">
@@ -196,15 +197,14 @@ export default function IssueModal({ booking, isOpen, onClose, onSuccess }: Issu
             <p className="text-[11px] text-[#737995]">Updating return ledger...</p>
           </div>
         ) : (
-          <>
-            {error && (
-              <div className="mx-6 mt-5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2 animate-modal-panel">
-                <AlertTriangleIcon size={16} className="shrink-0 text-rose-600" />
-                <span className="font-medium">{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
+              {error && (
+                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2 animate-modal-panel">
+                  <AlertTriangleIcon size={16} className="shrink-0 text-rose-600" />
+                  <span className="font-medium">{error}</span>
+                </div>
+              )}
               {/* Recipient & Equipment Passport Card */}
               <div className="p-4 bg-gradient-to-br from-[#FAF8FF] to-[#F4F5FC] border border-[#E5DFFB] rounded-2xl space-y-3 animate-stagger-1">
                 <div className="flex items-center justify-between gap-3">
@@ -379,39 +379,40 @@ export default function IssueModal({ booking, isOpen, onClose, onSuccess }: Issu
                   />
                 </div>
               </div>
+            </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#ECE9FA] animate-stagger-4">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={isSubmitting}
-                  className="px-4 py-2.5 border border-[#E2E4F0] text-[#5A607F] rounded-xl font-bold text-xs hover:bg-[#F5F6FC] hover:text-[#171B35] transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] hover:-translate-y-0.5 active:scale-[0.98] text-white rounded-xl font-bold text-xs shadow-lg shadow-[#6338E8]/25 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <span className="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
-                      <span>Dispatching...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircleIcon size={15} />
-                      <span>Confirm &amp; Issue Equipment</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </>
+            {/* Pinned Action Buttons */}
+            <div className="flex items-center justify-end gap-3 px-6 py-4 bg-[#FAF9FF] border-t border-[#ECE9FA] shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="px-4 py-2.5 border border-[#E2E4F0] bg-white text-[#5A607F] rounded-xl font-bold text-xs hover:bg-[#F5F6FC] hover:text-[#171B35] transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-5 py-2.5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] hover:-translate-y-0.5 active:scale-[0.98] text-white rounded-xl font-bold text-xs shadow-lg shadow-[#6338E8]/25 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                    <span>Dispatching...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircleIcon size={15} />
+                    <span>Confirm &amp; Issue Equipment</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

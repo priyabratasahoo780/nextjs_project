@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Booking } from '@/types/booking';
 import { IssueRecord } from '@/types/issue-return';
@@ -530,15 +531,15 @@ export default function IssueTable({ bookings, issues = [], onOpenIssueModal }: 
       </div>
 
       {/* View File Modal */}
-      {viewingBooking && (
+      {viewingBooking && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1226]/55 backdrop-blur-sm p-4 overflow-y-auto animate-modal-backdrop"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F1226]/60 backdrop-blur-sm p-3 sm:p-5 animate-modal-backdrop"
           onClick={(e) => {
             if (e.target === e.currentTarget) setViewingBooking(null);
           }}
         >
-          <div className="bg-white rounded-3xl max-w-lg w-full shadow-[0_24px_70px_rgba(23,26,53,0.28)] border border-[#DDD6FE]/80 overflow-hidden animate-modal-panel">
-            <div className="bg-gradient-to-r from-[#171A35] via-[#2B2058] to-[#5B32E8] text-white p-5 flex items-start justify-between">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-[0_24px_70px_rgba(23,26,53,0.32)] border border-[#DDD6FE]/80 overflow-hidden animate-modal-panel">
+            <div className="bg-gradient-to-r from-[#171A35] via-[#2B2058] to-[#5B32E8] text-white p-5 flex items-start justify-between shrink-0">
               <div>
                 <div className="flex items-center gap-2 text-[#E9D5FF] text-xs font-bold uppercase tracking-wider">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -563,7 +564,7 @@ export default function IssueTable({ bookings, issues = [], onOpenIssueModal }: 
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-xs">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4 text-xs">
               <div className="bg-[#F8FAFC] border border-[#E7E8F1] rounded-xl p-4 space-y-2.5">
                 <div className="flex justify-between">
                   <span className="text-[#737995] font-semibold">Equipment Requested:</span>
@@ -627,7 +628,8 @@ export default function IssueTable({ bookings, issues = [], onOpenIssueModal }: 
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
