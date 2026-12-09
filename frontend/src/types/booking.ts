@@ -33,6 +33,8 @@ export interface Booking {
   actualReturnDate?: string;
   returnedCondition?: 'Excellent' | 'Good' | 'Damaged' | 'Missing';
   returnRemarks?: string;
+  universityCode?: string;
+  universityName?: string;
 }
 
 export interface CreateBookingInput {
@@ -49,6 +51,12 @@ export interface CreateBookingInput {
   department?: string;
   resourceName?: string;
   resourceImageUrl?: string;
+  customResource?: {
+    name: string;
+    category: string;
+    location?: string;
+    imageUrl?: string;
+  };
 }
 
 export interface TimeSlotAvailability {

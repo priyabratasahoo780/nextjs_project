@@ -6,13 +6,21 @@ export const createBookingSchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Start time must be HH:MM format'),
   endTime: z.string().regex(/^\d{2}:\d{2}$/, 'End time must be HH:MM format'),
   requestedQuantity: z.number().int().min(1, 'Quantity must be at least 1'),
-  purpose: z.string().min(5, 'Purpose must be at least 5 characters').max(500),
+  purpose: z.string().trim().min(3, 'Purpose must be at least 3 characters').max(500),
   notes: z.string().max(1000).optional(),
+  customResource: z
+    .object({
+      name: z.string().trim().min(2).max(160),
+      category: z.string().trim().min(2).max(80),
+      location: z.string().trim().max(160).optional(),
+      imageUrl: z.string().optional(),
+    })
+    .optional(),
 }).refine((data) => data.startTime < data.endTime, {
   message: 'End time must be after start time',
   path: ['endTime'],
 }).refine((data) => {
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA');
   return data.bookingDate >= today;
 }, {
   message: 'Booking date cannot be in the past',

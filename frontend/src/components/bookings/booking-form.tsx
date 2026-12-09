@@ -6,7 +6,7 @@ import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
 import { authStore } from '@/store/auth-store';
 import { Resource } from '@/types/resource';
 import { Booking, AvailabilityResult, AlternativeSlotSuggestion } from '@/types/booking';
-import { getCategoryFallbackImage, getTodayIsoDate } from '@/lib/utils';
+import { getCategoryFallbackImage, getTodayIsoDate, isDemoAccount } from '@/lib/utils';
 import { STANDARD_TIME_OPTIONS } from '@/lib/constants';
 
 interface BookingFormProps {
@@ -223,37 +223,49 @@ export default function BookingForm({
         setFormError('Please select both start and end times.');
         return;
       }
-      if (!purpose.trim()) {
-        setFormError('Please describe the purpose of this booking.');
+      if (purpose.trim().length < 3) {
+        setFormError('Please describe the purpose of this booking (at least 3 characters).');
         return;
       }
 
       setIsSubmitting(true);
       const currentUser = authStore.getState().user;
+      const isDemo = isDemoAccount(currentUser?.email);
 
-      // 1. Create custom resource entry in resourceStore
-      const newCustomResource = resourceStore.addResource({
+      let targetResourceId = 'CUSTOM';
+      let customPayload: { name: string; category: string; location?: string; imageUrl?: string } | undefined = {
         name: customItemName.trim(),
         category: customItemCategory,
         location: customItemLocation.trim() || 'Custom Requested Asset',
-        description: `Custom equipment requested by ${currentUser?.name || 'Student'}. Purpose: ${purpose.trim()}`,
-        totalQuantity: Math.max(quantity, 1),
-        availableQuantity: Math.max(quantity, 1),
-        status: 'Available',
         imageUrl: customItemImage,
-        features: ['Student Custom Requested Item', customItemCategory],
-      });
+      };
 
-      // 2. Submit the booking request
+      if (isDemo) {
+        const newCustomResource = resourceStore.addResource({
+          name: customItemName.trim(),
+          category: customItemCategory,
+          location: customItemLocation.trim() || 'Custom Requested Asset',
+          description: `Custom equipment requested by ${currentUser?.name || 'Student'}. Purpose: ${purpose.trim()}`,
+          totalQuantity: Math.max(quantity, 1),
+          availableQuantity: Math.max(quantity, 1),
+          status: 'Available',
+          imageUrl: customItemImage,
+          features: ['Student Custom Requested Item', customItemCategory],
+        });
+        targetResourceId = newCustomResource.id;
+        customPayload = undefined;
+      }
+
       const res = await bookingStore.createBookingAsync({
-        resourceId: newCustomResource.id,
-        resourceName: newCustomResource.name,
+        resourceId: targetResourceId,
+        resourceName: customItemName.trim(),
         resourceImageUrl: customItemImage,
+        customResource: customPayload,
         date,
         startTime,
         endTime,
         quantity,
-        purpose,
+        purpose: purpose.trim(),
         notes: notes.trim()
           ? `[Custom Requested Item] ${notes.trim()}`
           : '[Custom Requested Item: Unlisted in catalogue]',
@@ -287,8 +299,8 @@ export default function BookingForm({
       setFormError('Please select both start and end times.');
       return;
     }
-    if (!purpose.trim()) {
-      setFormError('Please describe the purpose of this booking.');
+    if (purpose.trim().length < 3) {
+      setFormError('Please describe the purpose of this booking (at least 3 characters).');
       return;
     }
 
@@ -402,8 +414,16 @@ export default function BookingForm({
       {/* Mode Switcher Bar: Catalogue vs Custom Request */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E7E5F8]">
         <div>
-          <h2 className="text-base sm:text-lg font-bold text-[#171B35] tracking-tight">Reservation Details</h2>
-          <p className="text-xs text-[#5A607F]">Complete the 3 quick steps below to reserve your equipment or room.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-[#171B35] tracking-tight">Reservation Details</h2>
+            {authStore.getState().user?.universityName && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EDE9FE] text-[#5B32E8] text-[10px] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                {authStore.getState().user?.universityName}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[#5A607F] mt-0.5">Complete the 3 quick steps below to reserve your equipment or room.</p>
         </div>
         <div className="inline-flex items-center p-1 bg-white/75 backdrop-blur-md rounded-2xl border border-[#E5E2FA] shadow-2xs self-start sm:self-auto shrink-0">
           <button

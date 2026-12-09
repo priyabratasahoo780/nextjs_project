@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { IAuthRequest } from '../middleware/auth.middleware.js';
 import { Booking } from '../models/Booking.model.js';
 import { Resource } from '../models/Resource.model.js';
+import { User } from '../models/User.model.js';
 import { ActivityLog } from '../models/ActivityLog.model.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -11,38 +12,72 @@ import { generateBookingReference } from '../utils/generateReference.js';
 
 export const createBooking = async (req: IAuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { resourceId, bookingDate, startTime, endTime, requestedQuantity, purpose, notes } = req.body;
+    const { resourceId, bookingDate, startTime, endTime, requestedQuantity, purpose, notes, customResource } = req.body;
 
-    if (!mongoose.Types.ObjectId.isValid(resourceId)) {
-      throw new ApiError(400, 'Invalid resource ID.');
+    const userRecord = await User.findById(req.user!.id).select('department universityCode universityName');
+    const userUniCode = (userRecord?.universityCode || req.user?.universityCode || '').trim().toUpperCase();
+    const userUniName = userRecord?.universityName || req.user?.universityName || '';
+
+    if (!userUniCode) {
+      throw new ApiError(403, 'Your account is not linked to a registered university.');
     }
 
-    const resource = await Resource.findById(resourceId);
-    if (!resource || !resource.isActive) {
-      throw new ApiError(404, 'Resource not found or inactive.');
-    }
+    let resource: any = null;
 
-    // Check availability
-    const availability = await checkAvailability(
-      resourceId,
-      bookingDate,
-      startTime,
-      endTime,
-      requestedQuantity
-    );
+    if (resourceId === 'CUSTOM' && customResource?.name) {
+      resource = await Resource.create({
+        name: customResource.name.trim(),
+        category: customResource.category?.trim() || 'Other',
+        location: customResource.location?.trim() || 'Custom Requested Asset',
+        description: `Custom equipment requested by ${req.user!.name}. Purpose: ${purpose}`,
+        totalQuantity: Math.max(1, Number(requestedQuantity) || 1),
+        images: customResource.imageUrl ? [customResource.imageUrl] : [],
+        features: ['Student Custom Requested Item', customResource.category?.trim() || 'Other'],
+        requiresApproval: true,
+        isActive: true,
+        createdBy: req.user!.id,
+        universityCode: userUniCode,
+        universityName: userUniName,
+      });
+    } else {
+      if (!mongoose.Types.ObjectId.isValid(resourceId)) {
+        throw new ApiError(400, 'Invalid resource ID.');
+      }
 
-    if (!availability.isAvailable) {
-      throw new ApiError(409, availability.reason || 'Insufficient inventory for the requested time slot.');
+      resource = await Resource.findById(resourceId);
+      if (!resource || !resource.isActive) {
+        throw new ApiError(404, 'Resource not found or inactive.');
+      }
+
+      // Enforce strict multi-tenant university isolation: students can ONLY book their own university's resources
+      if ((resource.universityCode || '').trim().toUpperCase() !== userUniCode) {
+        throw new ApiError(403, 'Access denied: you can only book equipment belonging to your registered university.');
+      }
+
+      // Check availability
+      const availability = await checkAvailability(
+        resourceId,
+        bookingDate,
+        startTime,
+        endTime,
+        requestedQuantity
+      );
+
+      if (!availability.isAvailable) {
+        throw new ApiError(409, availability.reason || 'Insufficient inventory for the requested time slot.');
+      }
     }
 
     const bookingReference = generateBookingReference();
+    const autoApprove = resource.requiresApproval === false;
+    const initialStatus = autoApprove ? 'APPROVED' : 'PENDING';
 
     const booking = await Booking.create({
       bookingReference,
       userId: req.user!.id,
       userName: req.user!.name,
       userEmail: req.user!.email,
-      department: '', // Will be fetched from user profile if needed
+      department: userRecord?.department || '',
       resourceId: resource._id,
       resourceName: resource.name,
       category: resource.category,
@@ -53,15 +88,16 @@ export const createBooking = async (req: IAuthRequest, res: Response, next: Next
       requestedQuantity,
       purpose,
       notes,
-      universityCode: req.user!.universityCode,
-      universityName: req.user!.universityName,
-      status: 'PENDING',
+      universityCode: userUniCode,
+      universityName: userUniName,
+      status: initialStatus,
+      adminNotes: autoApprove ? 'Auto-approved per resource booking policy.' : undefined,
       statusHistory: [
         {
-          status: 'PENDING',
+          status: initialStatus,
           changedAt: new Date(),
-          changedBy: req.user!.name,
-          notes: 'Booking request submitted.',
+          changedBy: autoApprove ? 'System Policy' : req.user!.name,
+          notes: autoApprove ? 'Auto-approved on submission.' : 'Booking request submitted.',
         },
       ],
     });
@@ -149,7 +185,10 @@ export const getBookingById = async (req: IAuthRequest, res: Response, next: Nex
     const booking = await Booking.findById(req.params.id);
     if (!booking) throw new ApiError(404, 'Booking not found.');
 
-    // Users can only see their own bookings; admins can see all
+    // Enforce multi-tenant isolation & user ownership
+    if ((booking.universityCode || '').toUpperCase() !== (req.user!.universityCode || '').toUpperCase()) {
+      throw new ApiError(403, 'Access denied: booking belongs to a different university.');
+    }
     if (req.user!.role !== 'ADMIN' && booking.userId.toString() !== req.user!.id) {
       throw new ApiError(403, 'Access denied.');
     }
@@ -164,6 +203,9 @@ export const approveBooking = async (req: IAuthRequest, res: Response, next: Nex
   try {
     const booking = await Booking.findById(req.params.id);
     if (!booking) throw new ApiError(404, 'Booking not found.');
+    if ((booking.universityCode || '').toUpperCase() !== (req.user!.universityCode || '').toUpperCase()) {
+      throw new ApiError(403, 'Access denied: cannot approve bookings outside your university.');
+    }
     if (booking.status !== 'PENDING') {
       throw new ApiError(400, `Cannot approve a booking with status: ${booking.status}`);
     }
@@ -214,6 +256,9 @@ export const rejectBooking = async (req: IAuthRequest, res: Response, next: Next
   try {
     const booking = await Booking.findById(req.params.id);
     if (!booking) throw new ApiError(404, 'Booking not found.');
+    if ((booking.universityCode || '').toUpperCase() !== (req.user!.universityCode || '').toUpperCase()) {
+      throw new ApiError(403, 'Access denied: cannot reject bookings outside your university.');
+    }
     if (booking.status !== 'PENDING') {
       throw new ApiError(400, `Cannot reject a booking with status: ${booking.status}`);
     }
@@ -251,7 +296,11 @@ export const cancelBooking = async (req: IAuthRequest, res: Response, next: Next
     const booking = await Booking.findById(req.params.id);
     if (!booking) throw new ApiError(404, 'Booking not found.');
 
-    // Users can only cancel own bookings; admin can cancel any
+    if ((booking.universityCode || '').toUpperCase() !== (req.user!.universityCode || '').toUpperCase()) {
+      throw new ApiError(403, 'Access denied: cannot cancel bookings outside your university.');
+    }
+
+    // Users can only cancel own bookings; admin can cancel any within same university
     if (req.user!.role !== 'ADMIN' && booking.userId.toString() !== req.user!.id) {
       throw new ApiError(403, 'Access denied.');
     }

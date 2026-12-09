@@ -30,6 +30,8 @@ export interface Resource {
   requiresApproval?: boolean;
   maxDurationHours?: number;
   contactEmail?: string;
+  universityCode?: string;
+  universityName?: string;
 }
 
 export interface ResourceFilterParams {

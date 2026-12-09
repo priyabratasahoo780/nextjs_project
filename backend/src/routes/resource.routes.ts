@@ -16,7 +16,7 @@ const router = Router();
 
 router.get('/', optionalProtect, getAllResources);
 router.get('/:id', optionalProtect, getResourceById);
-router.get('/:id/availability', checkResourceAvailability);
+router.get('/:id/availability', optionalProtect, checkResourceAvailability);
 router.post('/', protect, requireAdmin, validate(createResourceSchema), createResource);
 router.patch('/:id', protect, requireAdmin, validate(updateResourceSchema), updateResource);
 router.delete('/:id', protect, requireAdmin, deleteResource);

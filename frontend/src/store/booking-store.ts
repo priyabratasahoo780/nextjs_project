@@ -10,7 +10,7 @@ import {
   SchedulingConflictInfo,
 } from '../types/booking';
 import { mockBookings } from '../data/mock-bookings';
-import { resourceStore } from './resource-store';
+import { resourceStore, fetchResourcesFromApi } from './resource-store';
 import { authStore } from './auth-store';
 import { STANDARD_TIME_OPTIONS, API_BASE_URL } from '../lib/constants';
 import {
@@ -76,6 +76,8 @@ function mapApiBookingToFrontend(b: any): Booking {
       : 'Pending') as BookingStatus,
     adminNotes: b.adminNotes,
     location: b.location || 'Campus Facilities',
+    universityCode: b.universityCode,
+    universityName: b.universityName,
     createdAt: b.createdAt || new Date().toISOString(),
     updatedAt: b.updatedAt || new Date().toISOString(),
     issuedAt: b.issuedAt,
@@ -711,8 +713,8 @@ export const bookingStore = {
     if (!input.quantity || input.quantity <= 0) {
       return { success: false, error: 'Quantity must be at least 1 unit.' };
     }
-    if (!input.purpose || !input.purpose.trim()) {
-      return { success: false, error: 'Please specify the booking purpose.' };
+    if (!input.purpose || input.purpose.trim().length < 3) {
+      return { success: false, error: 'Please specify a booking purpose (at least 3 characters).' };
     }
 
     const todayStr = getTodayIsoDate();
@@ -720,8 +722,19 @@ export const bookingStore = {
       return { success: false, error: 'Cannot book slots on past dates.' };
     }
 
+    const activeUni = authStore.getState().user?.universityCode?.trim().toUpperCase();
+    if (input.resourceId !== 'CUSTOM') {
+      const targetResource = resourceStore.getById(input.resourceId);
+      if (targetResource?.universityCode && activeUni && targetResource.universityCode.trim().toUpperCase() !== activeUni) {
+        return {
+          success: false,
+          error: 'You can only book resources belonging to your registered university.',
+        };
+      }
+    }
+
     const token = getAuthToken();
-    const isRemoteResource = Boolean(token && input.resourceId && !input.resourceId.startsWith('RES-'));
+    const isRemoteResource = Boolean(token && input.resourceId && (!input.resourceId.startsWith('RES-') || input.resourceId === 'CUSTOM'));
 
     if (typeof window !== 'undefined' && isRemoteResource) {
       try {
@@ -739,6 +752,9 @@ export const bookingStore = {
             requestedQuantity: input.quantity,
             purpose: input.purpose.trim(),
             notes: input.notes?.trim() || undefined,
+            ...(input.resourceId === 'CUSTOM' && input.customResource
+              ? { customResource: input.customResource }
+              : {}),
           }),
         });
 
@@ -766,6 +782,9 @@ export const bookingStore = {
           };
           saveToStorage();
           notify();
+          if (input.resourceId === 'CUSTOM') {
+            fetchResourcesFromApi();
+          }
           return { success: true, booking: created };
         }
       } catch {

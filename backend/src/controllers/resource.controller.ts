@@ -36,9 +36,17 @@ export const getAllResources = async (req: IAuthRequest, res: Response, next: Ne
 
     const filter: any = {};
     if (req.user?.universityCode) {
-      filter.universityCode = req.user.universityCode;
+      filter.universityCode = req.user.universityCode.toUpperCase();
     } else if (req.query.universityCode) {
-      filter.universityCode = req.query.universityCode as string;
+      filter.universityCode = String(req.query.universityCode).toUpperCase();
+    } else {
+      res.status(200).json(
+        new ApiResponse(200, {
+          resources: [],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+        }, 'Resources fetched.')
+      );
+      return;
     }
     if (isActive !== 'all') filter.isActive = isActive === 'false' ? false : true;
     if (category) filter.category = category;
@@ -82,6 +90,12 @@ export const getResourceById = async (req: IAuthRequest, res: Response, next: Ne
     if (!resource) {
       throw new ApiError(404, 'Resource not found.');
     }
+    if (
+      req.user?.universityCode &&
+      resource.universityCode?.toUpperCase() !== req.user.universityCode.toUpperCase()
+    ) {
+      throw new ApiError(403, 'Access denied: resource belongs to a different university.');
+    }
     res.status(200).json(new ApiResponse(200, resource, 'Resource fetched.'));
   } catch (error) {
     next(error);
@@ -93,6 +107,17 @@ export const checkResourceAvailability = async (req: IAuthRequest, res: Response
     const { date, startTime, endTime, quantity = '1' } = req.query;
     if (!date || !startTime || !endTime) {
       throw new ApiError(400, 'date, startTime, and endTime are required query parameters.');
+    }
+
+    const resource = await Resource.findById(req.params.id);
+    if (!resource) {
+      throw new ApiError(404, 'Resource not found.');
+    }
+    if (
+      req.user?.universityCode &&
+      resource.universityCode?.toUpperCase() !== req.user.universityCode.toUpperCase()
+    ) {
+      throw new ApiError(403, 'Access denied: resource belongs to a different university.');
     }
 
     const result = await checkAvailability(
@@ -111,6 +136,12 @@ export const checkResourceAvailability = async (req: IAuthRequest, res: Response
 
 export const updateResource = async (req: IAuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
+    const existing = await Resource.findById(req.params.id);
+    if (!existing) throw new ApiError(404, 'Resource not found.');
+    if (existing.universityCode?.toUpperCase() !== req.user!.universityCode.toUpperCase()) {
+      throw new ApiError(403, 'Access denied: cannot modify resources from another university.');
+    }
+
     const resource = await Resource.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true,
@@ -134,6 +165,12 @@ export const updateResource = async (req: IAuthRequest, res: Response, next: Nex
 
 export const deleteResource = async (req: IAuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
+    const existing = await Resource.findById(req.params.id);
+    if (!existing) throw new ApiError(404, 'Resource not found.');
+    if (existing.universityCode?.toUpperCase() !== req.user!.universityCode.toUpperCase()) {
+      throw new ApiError(403, 'Access denied: cannot deactivate resources from another university.');
+    }
+
     const resource = await Resource.findByIdAndUpdate(
       req.params.id,
       { isActive: false },

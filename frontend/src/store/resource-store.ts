@@ -84,6 +84,8 @@ function mapApiResourceToFrontend(r: any): Resource {
     requiresApproval: r.requiresApproval ?? true,
     maxDurationHours: r.maxDurationHours ?? 8,
     contactEmail: r.contactEmail,
+    universityCode: r.universityCode,
+    universityName: r.universityName,
   };
 }
 
@@ -96,12 +98,20 @@ export async function fetchResourcesFromApi(): Promise<void> {
   inFlightResourceSync = (async () => {
     try {
       const token = getAuthToken();
+      if (!token) {
+        currentState = {
+          ...currentState,
+          resources: isStoredDemoSession() ? [...mockResources] : [],
+          isLoading: false,
+        };
+        notify();
+        return;
+      }
+
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
       };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
 
       let res: Response;
       try {
@@ -169,7 +179,13 @@ export const resourceStore = {
   },
 
   getAll(): Resource[] {
-    return currentState.resources;
+    const activeUni = authStore.getState().user?.universityCode?.trim().toUpperCase();
+    if (!activeUni || isStoredDemoSession()) {
+      return currentState.resources;
+    }
+    return currentState.resources.filter(
+      (r) => !r.universityCode || r.universityCode.trim().toUpperCase() === activeUni
+    );
   },
 
   getById(id: string): Resource | undefined {
