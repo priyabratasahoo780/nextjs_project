@@ -406,7 +406,7 @@ export default function BookingForm({
           >
             <span>Campus Catalogue</span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+              className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
                 !isCustomMode ? 'bg-white/20 text-white' : 'bg-[#EDE9FE] text-[#6338E8]'
               }`}
             >
@@ -432,7 +432,7 @@ export default function BookingForm({
         {/* Left Column (7 cols): 3 Frosted Step Cards */}
         <div className="lg:col-span-7 space-y-4">
           {/* Step 1 Glass Card */}
-          <div className="bg-white/75 backdrop-blur-md border border-white/90 rounded-2xl p-4.5 sm:p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
+          <div className="bg-white/85 backdrop-blur-md border border-[#EAE7FA] rounded-2xl p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
                 1
@@ -678,7 +678,7 @@ export default function BookingForm({
           </div>
 
           {/* Step 2 Glass Card */}
-          <div className="bg-white/75 backdrop-blur-md border border-white/90 rounded-2xl p-4.5 sm:p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
+          <div className="bg-white/85 backdrop-blur-md border border-[#EAE7FA] rounded-2xl p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
                 2
@@ -793,7 +793,7 @@ export default function BookingForm({
           </div>
 
           {/* Step 3 Glass Card */}
-          <div className="bg-white/75 backdrop-blur-md border border-white/90 rounded-2xl p-4.5 sm:p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
+          <div className="bg-white/85 backdrop-blur-md border border-[#EAE7FA] rounded-2xl p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
@@ -871,23 +871,23 @@ export default function BookingForm({
         </div>
 
         {/* Right Column (5 cols): Sticky Glassmorphic Reservation Summary */}
-        <div className="lg:col-span-5 lg:sticky lg:top-24 bg-gradient-to-b from-white/90 via-[#FAF8FF]/90 to-[#F1EEFE]/90 backdrop-blur-xl rounded-3xl border border-white/95 shadow-[0_14px_36px_rgba(99,56,232,0.10)] p-5 sm:p-6 space-y-5">
+        <div className="lg:col-span-5 lg:sticky lg:top-24 bg-gradient-to-b from-white/95 via-[#FAF8FF]/95 to-[#F1EEFE]/95 backdrop-blur-xl rounded-3xl border border-[#E2DCFD] shadow-[0_14px_36px_rgba(99,56,232,0.10)] p-5 sm:p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-[#E7E5F8] pb-3.5">
             <div>
               <h3 className="text-sm font-bold text-[#171B35]">Booking Summary</h3>
               <p className="text-[11px] text-[#737995]">Live slot check before submission</p>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-white/90 border border-[#DDD6FE] text-[10px] font-bold text-[#6338E8] uppercase tracking-wider shadow-2xs">
+            <span className="px-2.5 py-1 rounded-full bg-white border border-[#DDD6FE] text-[10px] font-bold text-[#6338E8] uppercase tracking-wider shadow-2xs">
               {isCustomMode ? 'Custom Tier' : 'Catalogue'}
             </span>
           </div>
 
           {/* Selected Item Glass Tile */}
-          <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-white p-3.5 flex items-center gap-3.5 shadow-2xs">
-            <div className="w-13 h-13 rounded-xl bg-[#F5F6FC] border border-[#E7E5F8] overflow-hidden flex items-center justify-center shrink-0">
+          <div className="bg-white/90 backdrop-blur-sm rounded-2xl border border-[#EAE7FA] p-3.5 flex items-center gap-3.5 shadow-2xs">
+            <div className="w-14 h-14 rounded-xl bg-[#F5F6FC] border border-[#E7E5F8] overflow-hidden flex items-center justify-center shrink-0">
               {isCustomMode ? (
                 customItemImage ? (
-                  <img src={customItemImage} alt="Custom item" className="w-full h-full object-cover" />
+                  <img src={customItemImage} alt="Custom item" className="w-14 h-14 object-cover block" />
                 ) : (
                   <svg className="w-5 h-5 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -897,7 +897,7 @@ export default function BookingForm({
                 <img
                   src={selectedResource.imageUrl || getCategoryFallbackImage(selectedResource.category, selectedResource.name)}
                   alt={selectedResource.name}
-                  className="w-full h-full object-cover"
+                  className="w-14 h-14 object-cover block"
                 />
               ) : (
                 <svg className="w-5 h-5 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -922,7 +922,7 @@ export default function BookingForm({
           </div>
 
           {/* Glass Summary Rows */}
-          <div className="bg-white/65 backdrop-blur-sm border border-white rounded-2xl p-3.5 space-y-2.5 text-xs">
+          <div className="bg-white/80 backdrop-blur-sm border border-[#EAE7FA] rounded-2xl p-3.5 space-y-2.5 text-xs">
             <div className="flex items-center justify-between">
               <span className="text-[#5A607F] font-medium">Date</span>
               <span className="font-bold text-[#171B35] tabular-nums">{formattedDate}</span>
@@ -1001,7 +1001,7 @@ export default function BookingForm({
               <button
                 type="button"
                 onClick={onCancel}
-                className="w-full py-2.5 px-4 border border-white bg-white/80 hover:bg-white text-[#5A607F] hover:text-[#171B35] text-xs font-semibold rounded-xl transition cursor-pointer"
+                className="w-full py-2.5 px-4 border border-[#E7E5F8] bg-white/90 hover:bg-white text-[#5A607F] hover:text-[#171B35] text-xs font-semibold rounded-xl transition cursor-pointer"
               >
                 Cancel
               </button>

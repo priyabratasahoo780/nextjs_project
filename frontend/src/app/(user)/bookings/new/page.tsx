@@ -45,14 +45,14 @@ function NewBookingContent() {
             </div>
             <Link
               href="/availability"
-              className="self-start md:self-auto px-4 py-2 border border-white/90 hover:border-[#6338E8]/50 bg-white/80 backdrop-blur-md rounded-xl text-xs font-semibold text-[#171B35] hover:text-[#6338E8] transition shadow-2xs shrink-0"
+              className="self-start md:self-auto px-4 py-2 border border-[#E7E5F8] hover:border-[#6338E8]/50 bg-white/85 backdrop-blur-md rounded-xl text-xs font-semibold text-[#171B35] hover:text-[#6338E8] transition shadow-2xs shrink-0"
             >
               View Live Slot Matrix &rarr;
             </Link>
           </div>
 
           {/* Main Frosted Glassmorphic Form Container */}
-          <div className="bg-white/65 backdrop-blur-xl rounded-3xl border border-white/90 p-5 sm:p-7 shadow-[0_18px_45px_rgba(99,56,232,0.08)] space-y-6">
+          <div className="bg-white/75 backdrop-blur-xl rounded-3xl border border-[#E6E2FA] p-5 sm:p-7 shadow-[0_18px_45px_rgba(99,56,232,0.08)] space-y-6">
             <BookingForm
               initialResourceId={preselectedResourceId}
               initialDate={preselectedDate}
