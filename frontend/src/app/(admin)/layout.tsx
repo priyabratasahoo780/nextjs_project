@@ -162,8 +162,12 @@ export default function AdminLayout({
 
   return (
     <div className="min-h-screen bg-[#F7F8FC] flex font-sans antialiased text-[#171B35] relative">
-      {/* Subtle Clean Ambient Glow */}
-      <div className="fixed top-0 right-0 w-[480px] h-[480px] bg-purple-100/25 rounded-full blur-3xl pointer-events-none z-0" />
+      {/* Admin Portal Global Background Image across all /admin pages */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 lg:left-64 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-90"
+        style={{ backgroundImage: "url('/images/admin-bg.jpg')" }}
+      />
 
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
