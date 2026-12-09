@@ -47,6 +47,17 @@ export default function BookingForm({
   const [customItemImage, setCustomItemImage] = useState<string>('');
   const [customItemLocation, setCustomItemLocation] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const handleCustomImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -432,7 +443,7 @@ export default function BookingForm({
         {/* Left Column (7 cols): 3 Frosted Step Cards */}
         <div className="lg:col-span-7 space-y-4">
           {/* Step 1 Glass Card */}
-          <div className="bg-white/85 backdrop-blur-md border border-[#EAE7FA] rounded-2xl p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
+          <div className={`relative bg-white/85 backdrop-blur-md border border-[#EAE7FA] rounded-2xl p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5 ${isDropdownOpen ? 'z-40' : 'z-10'}`}>
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
                 1
@@ -593,7 +604,7 @@ export default function BookingForm({
                 </div>
 
                 {/* Search + Dropdown Selector */}
-                <div className="relative">
+                <div ref={dropdownRef} className="relative z-40">
                   <div
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                     className="w-full p-3 border border-[#DDD6FE] hover:border-[#6338E8] rounded-2xl bg-white/90 hover:bg-white shadow-2xs transition flex items-center justify-between gap-3 cursor-pointer"
@@ -631,7 +642,7 @@ export default function BookingForm({
                   </div>
 
                   {isDropdownOpen && (
-                    <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-[#E7E8F1] shadow-xl z-30 max-h-72 overflow-y-auto p-2 space-y-1.5 animate-in fade-in duration-150">
+                    <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-[#DDD6FE] shadow-2xl z-50 max-h-72 overflow-y-auto p-2 space-y-1.5 animate-in fade-in duration-150">
                       <input
                         type="text"
                         value={categorySearchText}
@@ -678,7 +689,7 @@ export default function BookingForm({
           </div>
 
           {/* Step 2 Glass Card */}
-          <div className="bg-white/85 backdrop-blur-md border border-[#EAE7FA] rounded-2xl p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
+          <div className="relative z-0 bg-white/85 backdrop-blur-md border border-[#EAE7FA] rounded-2xl p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
                 2
