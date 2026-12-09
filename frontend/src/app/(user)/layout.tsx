@@ -13,6 +13,7 @@ import {
   SearchIcon,
 } from '@/components/ui/icons';
 import { authStore } from '@/store/auth-store';
+import { authApiService } from '@/services/auth-api-service';
 import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
 import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
 import { issueReturnStore } from '@/store/issue-return-store';
@@ -83,6 +84,11 @@ export default function UserLayout({
   const notificationRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+  const readIdsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    readIdsRef.current = readIds;
+  }, [readIds]);
 
   useEffect(() => {
     const initialState = authStore.getState();
@@ -95,6 +101,31 @@ export default function UserLayout({
     setAuthReady(true);
     fetchResourcesFromApi();
     fetchBookingsFromApi();
+
+    if (!isDemoAccount(initialState.user.email)) {
+      authApiService
+        .getMe()
+        .then((fresh) => {
+          authStore.updateUserProfile({
+            name: fresh.name,
+            role: fresh.role === 'ADMIN' ? 'Admin' : 'Student',
+            department: fresh.department || '',
+            studentOrEmployeeId: fresh.studentOrEmployeeId || '',
+            phone: fresh.phone || '',
+            universityCode: fresh.universityCode,
+            universityName: fresh.universityName,
+            avatarUrl: fresh.profileImage,
+            profileImage: fresh.profileImage,
+            createdAt: fresh.createdAt,
+          });
+        })
+        .catch((err: any) => {
+          if (err?.statusCode === 401 || err?.statusCode === 403) {
+            authStore.logout();
+            router.replace('/login?role=user');
+          }
+        });
+    }
 
     const syncNotifications = (user: User | null) => {
       if (isDemoAccount(user?.email)) {
@@ -113,7 +144,7 @@ export default function UserLayout({
               : 'Booking Submitted',
           message: `${b.resourceName} (${b.bookingReference}) — ${b.date}, ${b.startTime}-${b.endTime}`,
           time: b.date,
-          read: readIds.includes(`bk-${b.id}`),
+          read: readIdsRef.current.includes(`bk-${b.id}`),
           link: `/bookings/${b.id}`,
           type: b.status === 'Approved' ? 'approval' : b.status === 'Pending' ? 'pending' : 'info',
         }));
@@ -141,7 +172,7 @@ export default function UserLayout({
       unsub();
       unsubB();
     };
-  }, [readIds, router]);
+  }, [router]);
 
   useEffect(() => {
     const unsubRes = resourceStore.subscribe((state) => {
@@ -248,15 +279,13 @@ export default function UserLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F6FC] flex font-sans antialiased text-[#171B35] relative">
-      {/* Background Graphic Asset from public/img.png */}
+    <div className="min-h-screen bg-[#F5F3FE] flex font-sans antialiased text-[#171B35] relative">
+      {/* Global Portal Wave Background Image */}
       <div
         aria-hidden="true"
-        className="fixed inset-0 lg:left-64 pointer-events-none z-0 opacity-40 bg-top bg-no-repeat bg-cover"
-        style={{ backgroundImage: "url('/img.png')" }}
+        className="fixed inset-0 lg:left-64 pointer-events-none z-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/images/admin-bg.jpg')" }}
       />
-      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-purple-200/20 rounded-full blur-3xl pointer-events-none z-0" />
-      <div className="fixed top-[400px] left-0 lg:left-64 w-[400px] h-[400px] bg-purple-100/30 rounded-full blur-3xl pointer-events-none z-0" />
 
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
@@ -266,49 +295,44 @@ export default function UserLayout({
         />
       )}
 
-      {/* Student Dark Navy Sidebar (#171A35) */}
+      {/* Light Frosted Lavender Sidebar (Unified Campus Theme) */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-[#171A35] text-slate-300 flex flex-col shrink-0 border-r border-[#252A4E] shadow-[4px_0_30px_rgba(0,0,0,0.25)] select-none transition-transform duration-300 ease-in-out h-screen overflow-hidden ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-gradient-to-b from-white via-[#FCFBFD] to-[#F1EEFE] text-[#475569] flex flex-col shrink-0 border-r border-[#EAE7FA] shadow-[4px_0_24px_rgba(99,56,232,0.06)] select-none transition-transform duration-300 ease-in-out h-screen overflow-hidden ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-5 border-b border-[#252A4E] bg-[#141730] shrink-0 relative z-10">
-          <Link href="/dashboard" className="flex items-center gap-3 min-w-0 group">
-            <div className="relative shrink-0">
-              <img
-                src="/ICON.png"
-                alt="ResourceHub"
-                className="h-9 w-9 rounded-xl object-contain shadow-md shadow-[#6338E8]/30 group-hover:scale-105 transition-transform duration-200"
-              />
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="font-extrabold text-white text-base block leading-tight tracking-tight">
-                Resource<span className="text-[#8B5CF6]">Hub</span>
-              </span>
-              <span className="text-[10px] text-[#A5B4FC] font-extrabold uppercase tracking-widest block truncate">
-                Student & Faculty
-              </span>
-            </div>
-          </Link>
-
-          {/* Close button inside mobile drawer */}
+        {/* Dynamic University Brand & Generated Crest Header */}
+        <div className="pt-6 pb-4 px-5 shrink-0 relative z-10 flex flex-col items-center text-center">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition cursor-pointer"
+            className="lg:hidden absolute top-3 right-3 p-1.5 text-slate-400 hover:text-[#171B35] rounded-xl hover:bg-[#EDE9FE]/50 transition cursor-pointer"
+            aria-label="Close Navigation Menu"
           >
-            ✕
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
+
+          <Link href="/dashboard" className="flex flex-col items-center gap-1.5 min-w-0 w-full group">
+            <div className="w-12 h-12 flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-200">
+              <img
+                src="/images/campus-crest-logo.jpg"
+                alt={currentUniversityName}
+                className="w-full h-full object-contain mix-blend-multiply"
+              />
+            </div>
+            <div className="min-w-0 w-full px-1">
+              <span className="font-bold text-[#171B35] text-[15px] block leading-snug tracking-tight line-clamp-2">
+                {currentUniversityName}
+              </span>
+            </div>
+          </Link>
         </div>
 
         {/* Navigation Section */}
-        <div className="flex-1 px-3 py-4 overflow-y-auto space-y-1">
-          <div className="px-3 pb-2 text-[10px] font-black uppercase tracking-widest text-[#737995] flex items-center justify-between">
-            <span>Student Portal</span>
-            <span className="text-[9px] bg-[#222748] px-1.5 py-0.5 rounded text-slate-300 font-mono">v2.5</span>
-          </div>
-
+        <div className="flex-1 px-3.5 py-2 overflow-y-auto space-y-1 relative z-10">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
@@ -317,70 +341,102 @@ export default function UserLayout({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 ${
+                className={`group relative flex items-center gap-3 px-3 py-2 rounded-2xl text-xs font-semibold transition-all duration-200 ${
                   isActive
-                    ? 'bg-[#6338E8] text-white shadow-md shadow-[#6338E8]/30'
-                    : 'text-slate-300 hover:text-white hover:bg-[#222748]'
+                    ? 'bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white shadow-md shadow-[#6338E8]/30'
+                    : 'text-[#334155] hover:text-[#6338E8] hover:bg-[#EDE9FE]/55'
                 }`}
               >
-                <Icon
-                  size={17}
-                  className={`transition-transform duration-200 group-hover:scale-110 ${
-                    isActive ? 'text-white' : 'text-[#8B93B0] group-hover:text-[#A5B4FC]'
+                <span
+                  className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                    isActive
+                      ? 'bg-white/15 text-white'
+                      : 'text-[#6338E8]/85 group-hover:text-[#6338E8]'
                   }`}
-                />
+                >
+                  <Icon size={16} />
+                </span>
                 <span className="truncate tracking-wide">{item.label}</span>
-                {'badge' in item && item.badge && !isActive && (
-                  <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-[#6338E8] text-white shadow-xs">
+                {'badge' in item && item.badge && (
+                  <span
+                    className={`ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-[#6338E8] text-white shadow-xs'
+                    }`}
+                  >
                     {item.badge}
                   </span>
-                )}
-                {isActive && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-white shadow-sm shadow-white" />
                 )}
               </Link>
             );
           })}
+
+          {currentUser?.role === 'Admin' && (
+            <div className="pt-2">
+              <Link
+                href="/admin/dashboard"
+                className="flex items-center justify-between px-3.5 py-2 rounded-2xl bg-[#EDE9FE]/70 hover:bg-[#EDE9FE] text-xs font-semibold text-[#5B32E8] transition border border-[#DDD6FE]"
+              >
+                <span>Admin Console</span>
+                <span>&rarr;</span>
+              </Link>
+            </div>
+          )}
         </div>
 
-        {/* Admin Console Quick Switch if User is Admin */}
-        {currentUser?.role === 'Admin' && (
-          <div className="px-3 pb-2">
+        {/* Bottom Promo Card + Dynamic University Copyright + Bottom Wave */}
+        <div className="p-3.5 pb-4 shrink-0 relative z-10 space-y-2.5">
+          <div className="bg-white/85 backdrop-blur-xs border border-[#EAE7FA] rounded-2xl p-4 text-center shadow-xs space-y-2">
+            <div className="mx-auto w-12 h-11 flex items-center justify-center">
+              <svg width="46" height="42" viewBox="0 0 46 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4" y="6" width="32" height="28" rx="6" fill="#FFFFFF" stroke="#DDD6FE" strokeWidth="1.5" />
+                <path d="M4 12C4 8.68629 6.68629 6 10 6H30C33.3137 6 36 8.68629 36 12V15H4V12Z" fill="#6338E8" />
+                <rect x="11" y="3" width="3" height="6" rx="1.5" fill="#A78BFA" />
+                <rect x="26" y="3" width="3" height="6" rx="1.5" fill="#A78BFA" />
+                <rect x="9" y="19" width="4" height="3.5" rx="1" fill="#E9E5FF" />
+                <rect x="15.5" y="19" width="4" height="3.5" rx="1" fill="#E9E5FF" />
+                <rect x="22" y="19" width="4" height="3.5" rx="1" fill="#E9E5FF" />
+                <rect x="9" y="25" width="4" height="3.5" rx="1" fill="#E9E5FF" />
+                <rect x="15.5" y="25" width="4" height="3.5" rx="1" fill="#C4B5FD" />
+                <circle cx="34" cy="29" r="9" fill="#FFFFFF" stroke="#6338E8" strokeWidth="2.2" />
+                <path d="M34 25V29.5L36.8 31" stroke="#6338E8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-[#171B35] leading-tight">
+                Book Smart,
+                <br />
+                Plan Better!
+              </p>
+              <p className="text-[11px] text-[#737995] mt-1 leading-snug">
+                Your campus,
+                <br />
+                your schedule.
+              </p>
+            </div>
             <Link
-              href="/admin/dashboard"
-              className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#222748] hover:bg-[#2D335D] text-xs font-bold text-[#A5B4FC] transition border border-[#2F3666]"
+              href="/bookings/new"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] text-white text-[11px] font-semibold shadow-sm shadow-[#6338E8]/25 transition"
             >
-              <span>Admin Console</span>
-              <span>&rarr;</span>
+              <span>+ Quick Book</span>
             </Link>
           </div>
-        )}
 
-        {/* Footer / User Profile in Sidebar */}
-        <div className="p-3 border-t border-[#252A4E] bg-[#141730] shrink-0 relative z-10">
-          <Link
-            href="/profile"
-            className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#1E2345] hover:bg-[#252B55] border border-[#2B325F] hover:border-[#6338E8]/60 transition-all cursor-pointer group shadow-sm"
-            title="Click to view & edit Profile"
-          >
-            <div className="h-9 w-9 rounded-full bg-[#6338E8] text-white flex items-center justify-center text-xs font-black shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-              {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'S'}
-            </div>
-            <div className="text-xs min-w-0 flex-1">
-              <p className="text-white font-extrabold truncate leading-tight group-hover:text-[#A5B4FC] transition-colors">
-                {currentUser?.name || 'Student Member'}
-              </p>
-              <p className="text-[#8B93B0] text-[11px] truncate mt-0.5">
-                {currentUser?.email || 'Not signed in'}
-              </p>
-            </div>
-            <span className="text-slate-400 group-hover:text-white transition-all text-xs font-bold">
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-              </svg>
-            </span>
-          </Link>
+          <p className="text-[10px] font-medium text-[#737995] text-center truncate px-2">
+            &copy; {new Date().getFullYear()} {currentUniversityName}
+          </p>
         </div>
+
+        {/* Subtle Lavender Decorative Wave at Bottom of Sidebar */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 256 44"
+          fill="none"
+          className="absolute bottom-0 left-0 right-0 w-full h-11 pointer-events-none z-0 opacity-75"
+          preserveAspectRatio="none"
+        >
+          <path d="M0 24 C 64 4, 128 40, 256 12 L 256 44 L 0 44 Z" fill="#E3DBFE" />
+          <path d="M0 34 C 85 16, 175 46, 256 26 L 256 44 L 0 44 Z" fill="#D5C8FD" opacity="0.65" />
+        </svg>
       </aside>
 
       {/* Spacer for fixed sidebar on Desktop so content does not overlap */}
@@ -388,8 +444,8 @@ export default function UserLayout({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 w-full relative z-10">
-        {/* Top Header Navbar (Matching Reference Image) */}
-        <header className="h-16 bg-white border-b border-[#E7E8F1] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md bg-white/95">
+        {/* Top Header Navbar */}
+        <header className="h-16 border-b border-white/70 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md bg-white/65">
           {/* Left: Mobile Hamburger & Search Input */}
           <div className="flex items-center gap-3 min-w-0 flex-1 max-w-lg">
             {/* Hamburger button for Mobile / Tablet */}
@@ -743,11 +799,11 @@ export default function UserLayout({
               )}
             </div>
 
-            {/* 5. Explicit 'Sign out' Button (Matching Reference Image) */}
+            {/* 5. Explicit Outlined 'Sign out' Button */}
             <button
               type="button"
               onClick={handleLogout}
-              className="text-xs text-[#737995] hover:text-[#EF4444] font-bold px-2 py-1.5 rounded-xl hover:bg-rose-50 transition cursor-pointer shrink-0"
+              className="text-xs text-[#171B35] hover:text-[#EF4444] font-semibold px-3.5 py-1.5 rounded-xl border border-[#E7E8F1] bg-white hover:bg-rose-50 hover:border-rose-200 transition cursor-pointer shrink-0 shadow-2xs"
               title="Sign out of account"
             >
               Sign out
