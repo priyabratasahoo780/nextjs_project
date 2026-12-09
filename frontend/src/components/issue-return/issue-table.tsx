@@ -3,15 +3,19 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Booking } from '@/types/booking';
+import { IssueRecord } from '@/types/issue-return';
 import { ResourceCategory } from '@/types/resource';
 import { RESOURCE_CATEGORIES } from '@/lib/constants';
+import IssueStatusBadge from './issue-status-badge';
 
 interface IssueTableProps {
   bookings: Booking[];
+  issues?: IssueRecord[];
   onOpenIssueModal: (booking: Booking) => void;
 }
 
-export default function IssueTable({ bookings, onOpenIssueModal }: IssueTableProps) {
+export default function IssueTable({ bookings, issues = [], onOpenIssueModal }: IssueTableProps) {
+  const [activeTab, setActiveTab] = useState<'ready' | 'dispatched'>('ready');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ResourceCategory | 'All'>('All');
   const [selectedDate, setSelectedDate] = useState('');
@@ -28,6 +32,19 @@ export default function IssueTable({ bookings, onOpenIssueModal }: IssueTablePro
 
     const matchesCat = selectedCategory === 'All' || b.category === selectedCategory;
     const matchesDate = !selectedDate || b.date === selectedDate;
+
+    return matchesSearch && matchesCat && matchesDate;
+  });
+
+  const filteredIssues = issues.filter((iss) => {
+    const matchesSearch =
+      iss.id.toLowerCase().includes(search.toLowerCase()) ||
+      iss.bookingReference.toLowerCase().includes(search.toLowerCase()) ||
+      iss.studentName.toLowerCase().includes(search.toLowerCase()) ||
+      iss.resourceName.toLowerCase().includes(search.toLowerCase());
+
+    const matchesCat = selectedCategory === 'All' || iss.category === selectedCategory;
+    const matchesDate = !selectedDate || iss.issueDate === selectedDate || iss.expectedReturnDate === selectedDate;
 
     return matchesSearch && matchesCat && matchesDate;
   });
@@ -57,114 +74,178 @@ export default function IssueTable({ bookings, onOpenIssueModal }: IssueTablePro
     }
   };
 
+  const activeRowCount = activeTab === 'ready' ? filtered.length : filteredIssues.length;
+
   return (
-    <div className="space-y-4">
-      {/* Search & Filters Bar */}
-      <div className="bg-white p-3.5 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col md:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full md:w-96">
-          <svg
-            className="w-4 h-4 text-[#737995] absolute left-3.5 top-1/2 -translate-y-1/2"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            type="text"
-            placeholder="Search by reference, student, or equipment..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-[#F8FAFC] border border-[#E7E8F1] rounded-xl text-xs font-semibold text-[#171B35] placeholder-[#737995] focus:bg-white focus:border-[#6338E8] focus:outline-hidden transition"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {/* Category Dropdown */}
-          <div className="relative">
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value as ResourceCategory | 'All')}
-              className="appearance-none pl-3.5 pr-8 py-2 bg-white border border-[#E7E8F1] rounded-xl text-xs font-bold text-[#171B35] focus:outline-hidden cursor-pointer hover:bg-slate-50 transition"
-            >
-              <option value="All">All Categories</option>
-              {RESOURCE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <svg
-              className="w-3.5 h-3.5 text-[#737995] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </div>
-
-          {/* Date Picker Input (single clean native picker) */}
-          <div>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="px-3.5 py-2 bg-white border border-[#E7E8F1] rounded-xl text-xs font-semibold text-[#171B35] focus:outline-hidden focus:border-[#6338E8] cursor-pointer hover:bg-slate-50 transition"
-            />
-          </div>
-
-          {(search || selectedCategory !== 'All' || selectedDate) && (
+    <div className="bg-white/92 backdrop-blur-xl rounded-3xl border border-[#E2DCFD] shadow-[0_14px_38px_rgba(99,56,232,0.07)] overflow-hidden">
+      {/* Unified Queue Tabs + Search & Filters Toolbar */}
+      <div className="p-4 border-b border-[#ECE9FA] bg-gradient-to-r from-[#FAF8FF] via-white to-[#F7F5FF] space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Segmented Queue Switcher */}
+          <div className="inline-flex p-1 rounded-xl bg-[#F1EEFC] border border-[#E2DCFD] self-start">
             <button
-              onClick={() => {
-                setSearch('');
-                setSelectedCategory('All');
-                setSelectedDate('');
-              }}
-              className="px-3 py-2 text-xs font-bold text-[#737995] hover:text-[#171B35] transition cursor-pointer"
+              type="button"
+              onClick={() => setActiveTab('ready')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === 'ready'
+                  ? 'bg-white text-[#5B32E8] shadow-xs'
+                  : 'text-[#5A607F] hover:text-[#171B35]'
+              }`}
             >
-              Reset
+              <span>Ready to Dispatch</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                  activeTab === 'ready' ? 'bg-[#EDE9FE] text-[#5B32E8]' : 'bg-white/70 text-[#5A607F]'
+                }`}
+              >
+                {eligibleBookings.length}
+              </span>
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('dispatched')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === 'dispatched'
+                  ? 'bg-white text-[#5B32E8] shadow-xs'
+                  : 'text-[#5A607F] hover:text-[#171B35]'
+              }`}
+            >
+              <span>Dispatched Loans</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                  activeTab === 'dispatched' ? 'bg-[#EDE9FE] text-[#5B32E8]' : 'bg-white/70 text-[#5A607F]'
+                }`}
+              >
+                {issues.length}
+              </span>
+            </button>
+          </div>
+
+          {/* Search & Filters */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:max-w-2xl">
+            <div className="relative flex-1">
+              <svg
+                className="w-4 h-4 text-[#737995] absolute left-3.5 top-1/2 -translate-y-1/2"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Search by reference, student, or equipment..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-white border border-[#E2DCFD] rounded-xl text-xs font-semibold text-[#171B35] placeholder-[#737995] focus:border-[#6338E8] focus:ring-2 focus:ring-[#6338E8]/15 focus:outline-hidden transition"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="relative">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value as ResourceCategory | 'All')}
+                  className="appearance-none pl-3.5 pr-8 py-2 bg-white border border-[#E2DCFD] rounded-xl text-xs font-bold text-[#171B35] focus:border-[#6338E8] focus:outline-hidden cursor-pointer hover:bg-[#FAF8FF] transition"
+                >
+                  <option value="All">All Categories</option>
+                  {RESOURCE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <svg
+                  className="w-3.5 h-3.5 text-[#737995] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </div>
+
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="px-3 py-2 bg-white border border-[#E2DCFD] rounded-xl text-xs font-semibold text-[#171B35] focus:outline-hidden focus:border-[#6338E8] cursor-pointer hover:bg-[#FAF8FF] transition"
+              />
+
+              {(search || selectedCategory !== 'All' || selectedDate) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setSelectedCategory('All');
+                    setSelectedDate('');
+                  }}
+                  className="px-3 py-2 text-xs font-bold text-[#6338E8] hover:bg-[#EDE9FE]/60 rounded-xl transition cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Structured Line-by-Line Dispatch Table */}
-      <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-[#E2DCFD] shadow-[0_10px_30px_rgba(99,56,232,0.06)] overflow-hidden">
+      <div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-gradient-to-r from-[#F7F5FF] via-[#FAF9FF] to-[#F4F0FF] border-b border-[#E2DCFD] divide-x divide-[#ECE9FA] text-[#5A607F] font-bold uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-3 whitespace-nowrap">Booking Ref</th>
-                <th className="py-3 px-3 whitespace-nowrap">Student / Recipient</th>
-                <th className="py-3 px-3 whitespace-nowrap">Equipment</th>
-                <th className="py-3 px-2.5 text-center whitespace-nowrap">Qty</th>
-                <th className="py-3 px-3 whitespace-nowrap">Reservation Slot</th>
-                <th className="py-3 px-3 whitespace-nowrap">Status</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#ECE9FA]">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#737995]">
-                    <div className="flex flex-col items-center justify-center">
-                      <svg className="w-10 h-10 text-[#C4B5FD] mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="12" y1="8" x2="12" y2="12" />
-                        <line x1="12" y1="16" x2="12.01" y2="16" />
-                      </svg>
-                      <p className="font-bold text-[#171B35] text-sm">No approved bookings ready for issue</p>
-                      <p className="text-xs text-[#737995] mt-0.5">
-                        Either all approved bookings are already dispatched or no requests matched filters.
-                      </p>
-                    </div>
-                  </td>
+          {activeTab === 'ready' ? (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#FAF9FF] border-b border-[#E2DCFD] divide-x divide-[#ECE9FA] text-[#5A607F] font-bold uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-3.5 whitespace-nowrap">Booking Ref</th>
+                  <th className="py-3 px-3.5 whitespace-nowrap">Student / Recipient</th>
+                  <th className="py-3 px-3.5 whitespace-nowrap">Equipment</th>
+                  <th className="py-3 px-2.5 text-center whitespace-nowrap">Qty</th>
+                  <th className="py-3 px-3.5 whitespace-nowrap">Reservation Slot</th>
+                  <th className="py-3 px-3.5 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">Actions</th>
                 </tr>
-              ) : (
+              </thead>
+              <tbody className="divide-y divide-[#ECE9FA]">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 px-4 text-center text-[#737995]">
+                      <div className="flex flex-col items-center justify-center max-w-md mx-auto">
+                        <div className="w-12 h-12 rounded-2xl bg-[#F3EEFF] border border-[#DDD6FE] text-[#6338E8] flex items-center justify-center mb-3">
+                          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                        </div>
+                        <p className="font-extrabold text-[#171B35] text-sm">
+                          Dispatch queue is all caught up
+                        </p>
+                        <p className="text-xs text-[#737995] mt-1 leading-relaxed">
+                          All supervisor-approved bookings have been dispatched, or no pending items match your filters.
+                        </p>
+                        {issues.length > 0 && (
+                          <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('dispatched')}
+                              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white text-xs font-bold shadow-sm shadow-[#6338E8]/20 hover:-translate-y-0.5 transition cursor-pointer"
+                            >
+                              View Dispatched Loans ({issues.length}) &rarr;
+                            </button>
+                            <Link
+                              href="/admin/issue-return/returns"
+                              className="px-4 py-2 rounded-xl bg-white border border-[#E2DCFD] text-[#171B35] text-xs font-bold hover:bg-[#FAF8FF] transition"
+                            >
+                              Go to Returns Desk
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
                 filtered.map((b, rowIdx) => {
                   const initialLetter = b.userName ? b.userName.trim().charAt(0).toUpperCase() : 'U';
                   const thumbnail =
@@ -293,13 +374,122 @@ export default function IssueTable({ bookings, onOpenIssueModal }: IssueTablePro
                 })
               )}
             </tbody>
-          </table>
+            </table>
+          ) : (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#FAF9FF] border-b border-[#E2DCFD] divide-x divide-[#ECE9FA] text-[#5A607F] font-bold uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-3.5 whitespace-nowrap">Issue Ref</th>
+                  <th className="py-3 px-3.5 whitespace-nowrap">Student / Recipient</th>
+                  <th className="py-3 px-3.5 whitespace-nowrap">Equipment</th>
+                  <th className="py-3 px-2.5 text-center whitespace-nowrap">Qty</th>
+                  <th className="py-3 px-3.5 whitespace-nowrap">Dispatch &amp; Due</th>
+                  <th className="py-3 px-3.5 whitespace-nowrap">Loan Status</th>
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#ECE9FA]">
+                {filteredIssues.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 px-4 text-center text-[#737995]">
+                      <p className="font-bold text-[#171B35] text-sm">No dispatched loans found</p>
+                      <p className="text-xs text-[#737995] mt-0.5">
+                        Issued equipment records will appear here after dispatch.
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredIssues.map((iss, rowIdx) => {
+                    const initialLetter = iss.studentName ? iss.studentName.trim().charAt(0).toUpperCase() : 'S';
+                    return (
+                      <tr
+                        key={iss.id}
+                        className={`divide-x divide-[#ECE9FA] transition-colors ${
+                          rowIdx % 2 === 1 ? 'bg-[#FCFBFF]' : 'bg-white'
+                        } hover:bg-[#F5F3FF]`}
+                      >
+                        <td className="py-3 px-3.5 whitespace-nowrap align-middle">
+                          <Link
+                            href={`/admin/issue-return/${iss.id}`}
+                            className="font-mono font-bold text-[11px] text-[#5B32E8] hover:underline block"
+                          >
+                            {iss.id}
+                          </Link>
+                          <span className="text-[10px] text-[#737995] font-mono block mt-0.5">
+                            {iss.bookingReference}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3.5 whitespace-nowrap align-middle">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-full bg-[#EDE9FE] text-[#6338E8] font-bold text-[11px] flex items-center justify-center shrink-0">
+                              {initialLetter}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-semibold text-[#171B35] text-xs leading-tight truncate max-w-[140px]">
+                                {iss.studentName}
+                              </div>
+                              <div className="text-[10px] text-[#737995] truncate max-w-[140px] mt-0.5">
+                                {iss.studentEmail}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 whitespace-nowrap align-middle">
+                          <div className="font-semibold text-[#171B35] text-xs leading-tight truncate max-w-[150px]">
+                            {iss.resourceName}
+                          </div>
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded-md bg-[#EDE9FE] text-[#6338E8] font-medium text-[10px]">
+                            {iss.category}
+                          </span>
+                        </td>
+                        <td className="py-3 px-2.5 text-center whitespace-nowrap align-middle">
+                          <span className="px-2 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] font-semibold text-[11px] inline-block tabular-nums">
+                            {iss.issuedQuantity} {iss.issuedQuantity === 1 ? 'Unit' : 'Units'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3.5 whitespace-nowrap align-middle">
+                          <div className="text-xs font-semibold text-[#171B35] tabular-nums">
+                            Iss: {formatSlotDate(iss.issueDate)}
+                          </div>
+                          <div className="text-[11px] text-[#737995] tabular-nums mt-0.5">
+                            Due: {formatSlotDate(iss.expectedReturnDate)}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 whitespace-nowrap align-middle">
+                          <IssueStatusBadge status={iss.status} />
+                        </td>
+                        <td className="py-3 px-3.5 text-right whitespace-nowrap align-middle">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <Link
+                              href={`/admin/issue-return/${iss.id}`}
+                              className="px-2.5 py-1.5 border border-[#E7E8F1] bg-white hover:bg-[#F5F6FC] text-[11px] font-semibold text-[#171B35] hover:text-[#6338E8] rounded-lg transition"
+                            >
+                              Dossier
+                            </Link>
+                            <Link
+                              href="/admin/issue-return/returns"
+                              className="px-3 py-1.5 bg-[#171B35] hover:bg-[#0F1225] text-white font-semibold text-[11px] rounded-lg transition inline-flex items-center gap-1"
+                            >
+                              <span>Returns</span>
+                              <span>&rarr;</span>
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
 
         {/* Table Bottom Pagination Bar */}
-        <div className="p-4 border-t border-[#E7E8F1] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#737995]">
+        <div className="p-4 border-t border-[#ECE9FA] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#737995] bg-[#FAF9FF]/60">
           <span>
-            Showing 1 &ndash; {filtered.length} of {filtered.length} dispatch request{filtered.length === 1 ? '' : 's'}
+            Showing {activeRowCount === 0 ? 0 : 1} &ndash; {activeRowCount} of {activeRowCount}{' '}
+            {activeTab === 'ready' ? 'dispatch request' : 'dispatched loan'}
+            {activeRowCount === 1 ? '' : 's'}
           </span>
 
           <div className="flex items-center gap-2">
