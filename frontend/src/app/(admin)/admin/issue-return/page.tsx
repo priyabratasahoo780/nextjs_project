@@ -304,6 +304,7 @@ export default function IssueReturnManagementPage() {
   const [dateRange, setDateRange] = useState<'30' | '7' | 'month' | 'all'>('30');
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
   const [trendMode, setTrendMode] = useState<'monthly' | 'weekly'>('monthly');
+  const [activeQueueTab, setActiveQueueTab] = useState<'toIssue' | 'active' | 'returns'>('toIssue');
   const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
   const [storeTick, setStoreTick] = useState(0);
 
@@ -505,10 +506,23 @@ export default function IssueReturnManagementPage() {
   const dispatchedAreaPath = buildAreaPath(dispatchedLinePath);
   const returnedAreaPath = buildAreaPath(returnedLinePath);
 
-  // Donut chart calculations
-  const donutRadius = 55;
-  const circumference = 2 * Math.PI * donutRadius; // ~345.57
-  const segments = currentConfig.conditionBreakdown;
+  const queueLists = useMemo(() => {
+    const bookings = bookingStore.getAll();
+    const issues = issueReturnStore.getAllIssues();
+    const returns = issueReturnStore.getAllReturns();
+
+    const readyToIssue = bookings
+      .filter((b) => b.status === 'Approved' && !b.issuedAt)
+      .slice(0, 6);
+
+    const activeCheckouts = issues
+      .filter((i) => i.outstandingQuantity > 0)
+      .slice(0, 6);
+
+    const recentReturns = [...returns].slice(0, 6);
+
+    return { readyToIssue, activeCheckouts, recentReturns };
+  }, [storeTick]);
 
   const dateLabels: Record<'30' | '7' | 'month' | 'all', string> = {
     '30': 'Last 30 Days',
@@ -521,8 +535,8 @@ export default function IssueReturnManagementPage() {
     return (
       <div className="space-y-6 animate-pulse">
         <div className="h-14 bg-white rounded-2xl w-1/3 border border-[#E7E8F1]" />
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-          {[...Array(5)].map((_, i) => (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
             <div key={i} className="h-24 bg-white rounded-2xl border border-[#E7E8F1]" />
           ))}
         </div>
@@ -631,12 +645,12 @@ export default function IssueReturnManagementPage() {
         </div>
       </div>
 
-      {/* 2. Top 5 KPI Cards Row (Real Data Dynamic to Date Range) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        {/* Card 1: To Issue */}
+      {/* 2. Top 4 KPI Cards Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Ready to Issue */}
         <Link
           href="/admin/issue-return/issue"
-          className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-sm hover:border-[#6338E8]/40 transition group cursor-pointer"
+          className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-sm hover:border-[#6338E8]/40 transition group cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <div className="w-10 h-10 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -646,41 +660,41 @@ export default function IssueReturnManagementPage() {
                 <polyline points="2 12 12 17 22 12" />
               </svg>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDE9FE] text-[#6338E8]">
-              Pending
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EDE9FE] text-[#6338E8]">
+              Pickup Ready
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#737995]">To Issue</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{currentConfig.kpi.toIssue}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#737995]">Ready to Issue</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{currentConfig.kpi.toIssue}</p>
           </div>
         </Link>
 
-        {/* Card 2: Issued */}
+        {/* Card 2: Active Checkouts */}
         <Link
-          href="/admin/issue-return/history"
-          className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-sm hover:border-emerald-300 transition group cursor-pointer"
+          href="/admin/issue-return/returns"
+          className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-sm hover:border-emerald-300 transition group cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">
-              Active
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200">
+              In Use
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#737995]">Issued</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{currentConfig.kpi.issued}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#737995]">Active Checkouts</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{currentConfig.kpi.issued}</p>
           </div>
         </Link>
 
-        {/* Card 3: Returns */}
+        {/* Card 3: Returned & Audited */}
         <Link
-          href="/admin/issue-return/returns"
-          className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-sm hover:border-blue-300 transition group cursor-pointer"
+          href="/admin/issue-return/history"
+          className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-sm hover:border-blue-300 transition group cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -688,72 +702,294 @@ export default function IssueReturnManagementPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200">
-              This Period
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-600 border border-blue-200">
+              Audited
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#737995]">Returns</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{currentConfig.kpi.returns}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#737995]">Returned &amp; Audited</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{currentConfig.kpi.returns}</p>
           </div>
         </Link>
 
-        {/* Card 4: Overdue */}
+        {/* Card 4: Overdue Loans */}
         <Link
           href="/admin/issue-return/overdue"
-          className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-sm hover:border-rose-300 transition group cursor-pointer"
+          className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs hover:shadow-sm hover:border-rose-300 transition group cursor-pointer"
         >
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] text-amber-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">
-              Action Needed
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                currentConfig.kpi.overdue > 0
+                  ? 'bg-rose-50 text-rose-600 border-rose-200'
+                  : 'bg-[#F5F6FC] text-[#737995] border-[#E7E8F1]'
+              }`}
+            >
+              {currentConfig.kpi.overdue > 0 ? 'Action Needed' : 'All On Time'}
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#737995]">Overdue</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{currentConfig.kpi.overdue}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#737995]">Overdue Loans</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{currentConfig.kpi.overdue}</p>
           </div>
         </Link>
-
-        {/* Card 5: Total Circulations */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs">
-          <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-              </svg>
-            </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200 inline-flex items-center gap-1">
-              <span>{currentConfig.kpi.growth}</span>
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-                <polyline points="17 6 23 6 23 12" />
-              </svg>
-            </span>
-          </div>
-          <div className="mt-3">
-            <p className="text-xs font-semibold text-[#737995]">Total Circulations</p>
-            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{currentConfig.kpi.totalCirculations}</p>
-          </div>
-        </div>
       </div>
 
-      {/* 3. Middle Section: Velocity Trends (Left) & Condition Donut Chart (Right) */}
+      {/* 3. Main Operations Workspace: Circulation Queue (Left) & Velocity Chart (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left: Issue & Return Velocity Trends */}
+        {/* Left: Interactive Circulation Desk Queue */}
         <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between">
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h2 className="font-bold text-[#171B35] text-base leading-tight">
+                  Circulation Operations Queue
+                </h2>
+                <p className="text-xs text-[#737995] mt-0.5">
+                  Process equipment handovers, check-ins, and verified return audits.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1 bg-[#F5F6FC] p-1 rounded-xl border border-[#E7E8F1] shrink-0 self-start sm:self-center">
+                <button
+                  type="button"
+                  onClick={() => setActiveQueueTab('toIssue')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                    activeQueueTab === 'toIssue'
+                      ? 'bg-[#6338E8] text-white shadow-xs'
+                      : 'text-[#737995] hover:text-[#171B35]'
+                  }`}
+                >
+                  <span>Ready to Issue</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+                      activeQueueTab === 'toIssue' ? 'bg-white/20 text-white' : 'bg-white text-[#171B35]'
+                    }`}
+                  >
+                    {queueLists.readyToIssue.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveQueueTab('active')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                    activeQueueTab === 'active'
+                      ? 'bg-[#6338E8] text-white shadow-xs'
+                      : 'text-[#737995] hover:text-[#171B35]'
+                  }`}
+                >
+                  <span>Checked Out</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+                      activeQueueTab === 'active' ? 'bg-white/20 text-white' : 'bg-white text-[#171B35]'
+                    }`}
+                  >
+                    {queueLists.activeCheckouts.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveQueueTab('returns')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                    activeQueueTab === 'returns'
+                      ? 'bg-[#6338E8] text-white shadow-xs'
+                      : 'text-[#737995] hover:text-[#171B35]'
+                  }`}
+                >
+                  <span>Returns</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+                      activeQueueTab === 'returns' ? 'bg-white/20 text-white' : 'bg-white text-[#171B35]'
+                    }`}
+                  >
+                    {queueLists.recentReturns.length}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Queue Content */}
+            <div className="mt-4 space-y-2.5">
+              {activeQueueTab === 'toIssue' && (
+                queueLists.readyToIssue.length === 0 ? (
+                  <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+                    <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                        <polyline points="2 17 12 22 22 17" />
+                        <polyline points="2 12 12 17 22 12" />
+                      </svg>
+                    </div>
+                    <p className="text-sm font-semibold text-[#171B35]">No Bookings Pending Handover</p>
+                    <p className="text-xs text-[#737995] mt-1 max-w-sm">
+                      Approved student and faculty reservations awaiting physical pickup will appear here.
+                    </p>
+                    <Link
+                      href="/admin/bookings"
+                      className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F6FC] hover:bg-[#EDE9FE] text-xs font-semibold text-[#6338E8] transition"
+                    >
+                      <span>Review Booking Requests</span>
+                      <span>&rarr;</span>
+                    </Link>
+                  </div>
+                ) : (
+                  queueLists.readyToIssue.map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E7E8F1] bg-[#FAFBFD] hover:border-[#6338E8]/35 transition"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-[#171B35] truncate">{b.resourceName}</p>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EDE9FE] text-[#6338E8] tabular-nums">
+                            {b.quantity} {b.quantity === 1 ? 'Unit' : 'Units'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#737995] mt-0.5 truncate">
+                          {b.userName} &bull; {b.date} ({b.startTime} - {b.endTime})
+                        </p>
+                      </div>
+                      <Link
+                        href="/admin/issue-return/issue"
+                        className="px-3 py-1.5 rounded-xl bg-[#6338E8] hover:bg-[#5228D0] text-white text-xs font-semibold shrink-0 transition"
+                      >
+                        Hand Over &rarr;
+                      </Link>
+                    </div>
+                  ))
+                )
+              )}
+
+              {activeQueueTab === 'active' && (
+                queueLists.activeCheckouts.length === 0 ? (
+                  <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+                    <div className="w-11 h-11 rounded-2xl bg-[#ECFDF5] border border-emerald-200 text-emerald-600 flex items-center justify-center mb-2.5">
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </div>
+                    <p className="text-sm font-semibold text-[#171B35]">No Active Equipment Checkouts</p>
+                    <p className="text-xs text-[#737995] mt-1 max-w-sm">
+                      All checked-out equipment loans currently held by students or faculty will appear here.
+                    </p>
+                    <Link
+                      href="/admin/issue-return/issue"
+                      className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F6FC] hover:bg-[#EDE9FE] text-xs font-semibold text-[#6338E8] transition"
+                    >
+                      <span>Open Issue Desk</span>
+                      <span>&rarr;</span>
+                    </Link>
+                  </div>
+                ) : (
+                  queueLists.activeCheckouts.map((issue) => (
+                    <div
+                      key={issue.id}
+                      className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E7E8F1] bg-[#FAFBFD] hover:border-emerald-300 transition"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-[#171B35] truncate">{issue.resourceName}</p>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${
+                              issue.status === 'Overdue'
+                                ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            }`}
+                          >
+                            {issue.outstandingQuantity} Out
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#737995] mt-0.5 truncate">
+                          {issue.studentName} &bull; Due {issue.expectedReturnDate}
+                        </p>
+                      </div>
+                      <Link
+                        href="/admin/issue-return/returns"
+                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#F5F6FC] border border-[#E7E8F1] hover:border-[#6338E8]/40 text-[#171B35] text-xs font-semibold shrink-0 transition"
+                      >
+                        Log Return &rarr;
+                      </Link>
+                    </div>
+                  ))
+                )
+              )}
+
+              {activeQueueTab === 'returns' && (
+                queueLists.recentReturns.length === 0 ? (
+                  <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
+                    <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-blue-200 text-blue-600 flex items-center justify-center mb-2.5">
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                    </div>
+                    <p className="text-sm font-semibold text-[#171B35]">No Return Audits Recorded Yet</p>
+                    <p className="text-xs text-[#737995] mt-1 max-w-sm">
+                      Verified check-ins and hardware inspection conditions will appear here once loans are returned.
+                    </p>
+                    <Link
+                      href="/admin/issue-return/returns"
+                      className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F6FC] hover:bg-[#EDE9FE] text-xs font-semibold text-[#6338E8] transition"
+                    >
+                      <span>Open Return Desk</span>
+                      <span>&rarr;</span>
+                    </Link>
+                  </div>
+                ) : (
+                  queueLists.recentReturns.map((ret) => (
+                    <div
+                      key={ret.id}
+                      className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E7E8F1] bg-[#FAFBFD]"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-[#171B35] truncate">{ret.resourceName}</p>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 tabular-nums">
+                            {ret.returningQuantity} Returned
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#737995] mt-0.5 truncate">
+                          {ret.studentName} &bull; {ret.actualReturnDate} &bull; Audited by {ret.receivedBy}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold shrink-0 border ${
+                          ret.condition === 'Excellent' || ret.condition === 'Good'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        {ret.condition}
+                      </span>
+                    </div>
+                  ))
+                )
+              )}
+            </div>
+          </div>
+
+          <div className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
+            <span>Real-time campus circulation ledger</span>
+            <Link href="/admin/issue-return/history" className="text-[#6338E8] font-semibold hover:underline">
+              Full Audit Ledger &rarr;
+            </Link>
+          </div>
+        </div>
+
+        {/* Right: Single Focused Chart (Issue & Return Velocity Trends) */}
+        <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="font-extrabold text-[#171B35] text-base leading-tight">
-                  Issue &amp; Return Velocity Trends
-                </h3>
+                <h2 className="font-bold text-[#171B35] text-base leading-tight">
+                  Velocity Trends
+                </h2>
                 <p className="text-xs text-[#737995] mt-0.5">
-                  Physical checkouts versus returned inventory over time.
+                  Equipment issued versus returned over time.
                 </p>
               </div>
 
@@ -975,278 +1211,27 @@ export default function IssueReturnManagementPage() {
             )}
           </div>
 
-          <p className="text-[11px] text-[#737995] text-center pt-2">
-            Physical hardware checkouts versus verified check-ins for the institution.
-          </p>
-        </div>
-
-        {/* Right: Return Condition Distribution (Donut Chart) */}
-        <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-extrabold text-[#171B35] text-base leading-tight">
-                  Return Condition Distribution
-                </h3>
-                <p className="text-xs text-[#737995] mt-0.5">
-                  Physical hardware health audited at check-in desk.
-                </p>
-              </div>
-
-              <span className="px-2.5 py-1 rounded-xl bg-[#F5F6FC] border border-[#E7E8F1] text-xs font-bold text-[#171B35] shrink-0">
-                {currentConfig.auditedCount} Units Audited
-              </span>
-            </div>
-
-            {/* Donut Chart & Legend Row */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 my-5">
-              {/* Donut Chart */}
-              <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 140 140">
-                  {/* Background Track */}
-                  <circle
-                    cx="70"
-                    cy="70"
-                    r={donutRadius}
-                    fill="transparent"
-                    stroke="#F5F6FC"
-                    strokeWidth="16"
-                  />
-
-                  {/* Dynamic Slices */}
-                  {segments.map((seg, idx) => {
-                    const prevPercents = segments
-                      .slice(0, idx)
-                      .reduce((sum, s) => sum + s.percent, 0);
-                    const strokeDash = `${(seg.percent / 100) * circumference} ${
-                      circumference * (1 - seg.percent / 100)
-                    }`;
-                    const strokeOffset = -((prevPercents / 100) * circumference);
-
-                    return (
-                      <circle
-                        key={seg.name}
-                        cx="70"
-                        cy="70"
-                        r={donutRadius}
-                        fill="transparent"
-                        stroke={seg.color}
-                        strokeWidth="16"
-                        strokeDasharray={strokeDash}
-                        strokeDashoffset={strokeOffset}
-                        className="transition-all duration-500"
-                      />
-                    );
-                  })}
-                </svg>
-
-                {/* Center Text */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-2xl font-black text-[#171B35] leading-none">
-                    {currentConfig.auditedCount}
-                  </span>
-                  <span className="text-[11px] font-medium text-[#737995] mt-0.5">Audited</span>
-                </div>
-              </div>
-
-              {/* Legend Breakdown */}
-              <div className="space-y-2 flex-1 w-full text-xs">
-                {segments.map((seg) => (
-                  <div
-                    key={seg.name}
-                    className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#F5F6FC]/70 border border-[#E7E8F1]/80"
-                  >
-                    <div className="flex items-center gap-2 font-semibold text-[#171B35]">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
-                      <span>{seg.name}</span>
-                    </div>
-                    <span className="font-mono font-bold text-[#737995] tabular-nums">
-                      {seg.percent}% ({seg.count})
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Warning Banner at Bottom of Donut Card */}
-          <div className="p-3 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl flex items-center gap-2.5 text-xs text-[#B45309]">
-            <svg className="w-4 h-4 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <span className="font-medium">
-              Damaged &amp; missing units are strictly quarantined and deducted from usable inventory.
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Bottom Section: Compliance Status (Left) & Frequently Issued Equipment (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        {/* Left: Circulation Compliance & Overdue Status */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-extrabold text-[#171B35] text-base leading-tight">
-                  Circulation Compliance &amp; Overdue Status
-                </h3>
-                <p className="text-xs text-[#737995] mt-0.5">
-                  Ratio of timely returns versus delayed check-ins.
-                </p>
-              </div>
-
+          <div className="pt-3 mt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-[#737995]">Compliance:</span>
               {currentConfig.compliance.onTimeCount + currentConfig.compliance.overdueCount === 0 ? (
-                <span className="px-3 py-1 rounded-xl bg-[#F5F6FC] text-[#737995] border border-[#E7E8F1] text-xs font-semibold shrink-0">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F5F6FC] text-[#737995] border border-[#E7E8F1] font-semibold">
                   Awaiting Loans
                 </span>
               ) : (
                 <span
-                  className={`px-3 py-1 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 tabular-nums ${
+                  className={`px-2.5 py-0.5 rounded-full font-semibold tabular-nums border ${
                     currentConfig.compliance.overdueCount > 0
                       ? 'bg-amber-50 text-amber-700 border-amber-200'
                       : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   }`}
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  <span>{currentConfig.compliance.onTimePercent}% Compliant</span>
+                  {currentConfig.compliance.onTimePercent}% On-Time
                 </span>
               )}
             </div>
-
-            {/* Metric Bars */}
-            <div className="space-y-4 mt-5 tabular-nums">
-              {/* Metric 1 */}
-              <div>
-                <div className="flex items-center justify-between text-xs font-semibold pb-1.5">
-                  <span className="text-[#171B35]">Returned On-Time or Currently Within Due Window</span>
-                  <span
-                    className={
-                      currentConfig.compliance.onTimeCount > 0
-                        ? 'text-emerald-600 font-bold'
-                        : 'text-[#737995] font-semibold'
-                    }
-                  >
-                    {currentConfig.compliance.onTimeCount} Loans ({currentConfig.compliance.onTimePercent}%)
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full bg-[#10B981] rounded-full transition-all duration-500"
-                    style={{ width: `${currentConfig.compliance.onTimePercent}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Metric 2 */}
-              <div>
-                <div className="flex items-center justify-between text-xs font-bold pb-1.5">
-                  <span className="text-[#171B35]">Past Expected Deadline (Overdue Stage)</span>
-                  <span className="text-[#737995] font-extrabold">
-                    {currentConfig.compliance.overdueCount} Loans ({currentConfig.compliance.overduePercent}%)
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full bg-[#EF4444] rounded-full transition-all duration-500"
-                    style={{ width: `${currentConfig.compliance.overduePercent}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Info Banner at Bottom */}
-          <div className="p-3 bg-[#F5F6FC] border border-[#E7E8F1] rounded-xl flex items-center gap-2.5 text-xs text-[#737995]">
-            <svg className="w-4 h-4 text-[#6338E8] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="16" x2="12" y2="12" />
-              <line x1="12" y1="8" x2="12.01" y2="8" />
-            </svg>
-            <span>Automated loan notifications highlight overdue items for students on the circulation audit desk.</span>
-          </div>
-        </div>
-
-        {/* Right: Most Frequently Issued Equipment */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between gap-3 pb-2 border-b border-slate-100">
-              <div>
-                <h3 className="font-extrabold text-[#171B35] text-base leading-tight">
-                  Most Frequently Issued Equipment
-                </h3>
-                <p className="text-xs text-[#737995] mt-0.5">
-                  Hardware assets with highest cumulative turnover.
-                </p>
-              </div>
-
-              <Link
-                href="/admin/inventory"
-                className="text-xs font-bold text-[#6338E8] hover:underline flex items-center gap-1 shrink-0"
-              >
-                <span>View All</span>
-                <span>&rarr;</span>
-              </Link>
-            </div>
-
-            {/* Equipment Rank Rows */}
-            <div className="space-y-3 pt-2">
-              {currentConfig.frequentEquipment.length === 0 ? (
-                <div className="py-10 px-4 text-center flex flex-col items-center justify-center">
-                  <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                    </svg>
-                  </div>
-                  <p className="text-xs font-semibold text-[#171B35]">No Equipment Issued Yet</p>
-                  <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
-                    Once bookings are approved and checked out at the Issue Desk, your most active campus gear will rank here.
-                  </p>
-                </div>
-              ) : (
-                currentConfig.frequentEquipment.map((eq) => (
-                  <div
-                    key={eq.rank}
-                    className="flex items-center justify-between gap-3 p-2 rounded-xl hover:bg-[#F5F6FC] transition"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-xs font-black text-[#171B35] w-3 text-center">{eq.rank}</span>
-                      <div className="w-12 h-10 rounded-xl bg-slate-100 border border-[#E7E8F1] p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                        {eq.image ? (
-                          <img
-                            src={eq.image}
-                            alt={eq.name}
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        ) : (
-                          <svg className="w-5 h-5 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                          </svg>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-extrabold text-[#171B35] text-xs truncate">{eq.name}</p>
-                        <p className="text-[11px] text-[#737995] truncate">
-                          {eq.category} &bull; {eq.issues} Issues
-                        </p>
-                      </div>
-                    </div>
-
-                    <span className="px-2.5 py-1 rounded-xl bg-[#EDE9FE] text-[#6338E8] font-black text-xs shrink-0">
-                      {eq.issues}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#737995]">
-            <span>Audited across active campus inventory</span>
-            <Link href="/admin/issue-return/issue" className="text-[#6338E8] font-bold hover:underline">
-              Issue Equipment &rarr;
+            <Link href="/admin/issue-return/overdue" className="text-[#6338E8] font-semibold hover:underline shrink-0">
+              Overdue Alerts &rarr;
             </Link>
           </div>
         </div>
