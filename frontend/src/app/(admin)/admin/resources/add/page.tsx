@@ -26,7 +26,7 @@ export default function AddResourcePage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 pb-10">
+    <div className="max-w-6xl mx-auto space-y-5 pb-12">
       <div className="flex items-center gap-2 text-xs text-[#737995]">
         <Link href="/admin/resources" className="hover:text-[#6338E8] font-medium transition">
           &larr; Back to Catalog
