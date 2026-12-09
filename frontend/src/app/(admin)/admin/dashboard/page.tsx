@@ -440,26 +440,39 @@ export default function AdminDashboardPage() {
 
       {/* Fresh Institutional Onboarding Launchpad (only for new real campuses with 0 resources) */}
       {!isDemo && resources.length === 0 && (
-        <div className="rounded-2xl bg-gradient-to-r from-[#171A35] via-[#21254A] to-[#2F2464] text-white p-5 sm:p-6 shadow-md border border-[#2B325F] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-1.5 max-w-xl">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 border border-[#8B5CF6]/40 text-[#C4B5FD] text-[10px] font-bold uppercase tracking-widest">
+        <div
+          className="relative overflow-hidden rounded-2xl bg-[#171A35] text-white p-5 sm:p-7 shadow-md border border-[#2B325F] flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+        >
+          {/* Painterly Ghibli Campus Pavilion Background */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-cover bg-right sm:bg-center bg-no-repeat"
+            style={{ backgroundImage: "url('/images/admin-ghibli-launchpad.jpg')" }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#141731]/95 via-[#191C3B]/80 to-[#191C3B]/45"
+          />
+
+          <div className="relative z-10 space-y-1.5 max-w-xl">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/40 backdrop-blur-xs border border-[#A78BFA]/40 text-[#E9D5FF] text-[10px] font-bold uppercase tracking-widest">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               Campus Setup Launchpad
             </span>
-            <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+            <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight drop-shadow-xs">
               Welcome! Let&apos;s launch your university equipment pool.
             </h2>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-200/95 leading-relaxed">
               Enroll your first cameras, laptops, or lab facilities, then share your campus code below so students can sign up and reserve them.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
             {currentUser?.universityCode && (
               <button
                 type="button"
                 onClick={handleCopyUniversityCode}
-                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-mono font-semibold text-white flex items-center gap-2 transition cursor-pointer"
+                className="px-3.5 py-2.5 rounded-xl bg-[#141731]/75 hover:bg-[#141731]/90 backdrop-blur-md border border-white/25 text-xs font-mono font-semibold text-white flex items-center gap-2 transition cursor-pointer shadow-sm"
                 title="Copy Campus Code for students"
               >
                 <span className="text-[#C4B5FD]">CODE:</span>
@@ -471,7 +484,7 @@ export default function AdminDashboardPage() {
             )}
             <Link
               href="/admin/resources/add"
-              className="px-4 py-2.5 rounded-xl bg-[#6338E8] hover:bg-[#5228D0] text-white text-xs font-semibold shadow-md shadow-[#6338E8]/30 transition inline-flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-xl bg-[#6338E8] hover:bg-[#5228D0] text-white text-xs font-semibold shadow-md shadow-[#6338E8]/35 transition inline-flex items-center gap-1.5"
             >
               <span>+ Enroll First Resource</span>
             </Link>
