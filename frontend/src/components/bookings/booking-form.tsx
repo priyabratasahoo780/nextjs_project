@@ -74,6 +74,7 @@ export default function BookingForm({
   const [quantity, setQuantity] = useState(1);
   const [purpose, setPurpose] = useState('');
   const [notes, setNotes] = useState('');
+  const [showOptionalNotes, setShowOptionalNotes] = useState(false);
 
   // Availability & Submission State
   const [availabilityResult, setAvailabilityResult] = useState<AvailabilityResult | null>(null);
@@ -388,29 +389,37 @@ export default function BookingForm({
       )}
 
       {/* Mode Switcher Bar: Catalogue vs Custom Request */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E7E5F8]">
         <div>
-          <h2 className="text-base font-bold text-[#171B35]">Reservation Details</h2>
-          <p className="text-xs text-[#737995]">Complete the 3 quick steps below to schedule your equipment or space.</p>
+          <h2 className="text-base sm:text-lg font-bold text-[#171B35] tracking-tight">Reservation Details</h2>
+          <p className="text-xs text-[#5A607F]">Complete the 3 quick steps below to reserve your equipment or room.</p>
         </div>
-        <div className="inline-flex items-center p-1 bg-[#F5F6FC] rounded-xl border border-[#E7E8F1] self-start sm:self-auto shrink-0">
+        <div className="inline-flex items-center p-1 bg-white/75 backdrop-blur-md rounded-2xl border border-[#E5E2FA] shadow-2xs self-start sm:self-auto shrink-0">
           <button
             type="button"
             onClick={() => setIsCustomMode(false)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-              !isCustomMode ? 'bg-white text-[#6338E8] shadow-xs' : 'text-[#737995] hover:text-[#171B35]'
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+              !isCustomMode
+                ? 'bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white shadow-sm shadow-[#6338E8]/25'
+                : 'text-[#5A607F] hover:text-[#171B35]'
             }`}
           >
             <span>Campus Catalogue</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-[#EDE9FE] text-[#6338E8] text-[10px] tabular-nums">
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+                !isCustomMode ? 'bg-white/20 text-white' : 'bg-[#EDE9FE] text-[#6338E8]'
+              }`}
+            >
               {resources.length}
             </span>
           </button>
           <button
             type="button"
             onClick={() => setIsCustomMode(true)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-              isCustomMode ? 'bg-[#6338E8] text-white shadow-xs' : 'text-[#737995] hover:text-[#171B35]'
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+              isCustomMode
+                ? 'bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white shadow-sm shadow-[#6338E8]/25'
+                : 'text-[#5A607F] hover:text-[#171B35]'
             }`}
           >
             <span>+ Custom Request</span>
@@ -418,14 +427,14 @@ export default function BookingForm({
         </div>
       </div>
 
-      {/* Main 2-Column Booking Flow */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-        {/* Left Column (7 cols): Simple 3-Step Form */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Step 1: Select Equipment or Enter Custom Item */}
-          <div className="space-y-3">
+      {/* Main 2-Column Glassmorphic Flow */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column (7 cols): 3 Frosted Step Cards */}
+        <div className="lg:col-span-7 space-y-4">
+          {/* Step 1 Glass Card */}
+          <div className="bg-white/75 backdrop-blur-md border border-white/90 rounded-2xl p-4.5 sm:p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
             <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#6338E8] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
                 1
               </span>
               <h3 className="text-sm font-bold text-[#171B35]">
@@ -556,8 +565,8 @@ export default function BookingForm({
               </div>
             ) : (
               <div className="space-y-3">
-                {/* Compact Category Filter Pills */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {/* Clean Wrapped Category Filter Pills (Zero Scrollbar) */}
+                <div className="flex flex-wrap items-center gap-1.5">
                   {CATEGORY_ITEMS.map((item) => {
                     const isActive =
                       item.id === 'all'
@@ -568,13 +577,13 @@ export default function BookingForm({
                         key={item.id}
                         type="button"
                         onClick={() => setSelectedCategory(item.id === 'all' ? 'All' : item.name)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
                           isActive
-                            ? 'bg-[#6338E8] text-white shadow-2xs'
-                            : 'bg-[#F8F9FD] hover:bg-[#EDE9FE]/60 text-[#475569] border border-[#E7E8F1]'
+                            ? 'bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white shadow-sm shadow-[#6338E8]/25'
+                            : 'bg-white/85 hover:bg-[#EDE9FE]/70 text-[#475569] border border-[#E7E5F8]'
                         }`}
                       >
-                        <span className={isActive ? 'text-white' : 'text-[#737995]'}>
+                        <span className={isActive ? 'text-white' : 'text-[#6338E8]/80'}>
                           {renderCategoryIcon(item.id === 'all' ? 'all' : item.name)}
                         </span>
                         <span>{item.name}</span>
@@ -587,7 +596,7 @@ export default function BookingForm({
                 <div className="relative">
                   <div
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                    className="w-full p-3 border border-[#E7E8F1] hover:border-[#6338E8] rounded-2xl bg-[#F8F9FD] hover:bg-white transition flex items-center justify-between gap-3 cursor-pointer"
+                    className="w-full p-3 border border-[#DDD6FE] hover:border-[#6338E8] rounded-2xl bg-white/90 hover:bg-white shadow-2xs transition flex items-center justify-between gap-3 cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-11 h-11 rounded-xl bg-white border border-[#E7E8F1] overflow-hidden flex items-center justify-center shrink-0">
@@ -668,10 +677,10 @@ export default function BookingForm({
             )}
           </div>
 
-          {/* Step 2: Date & Time Window */}
-          <div className="space-y-3 pt-2 border-t border-slate-100">
+          {/* Step 2 Glass Card */}
+          <div className="bg-white/75 backdrop-blur-md border border-white/90 rounded-2xl p-4.5 sm:p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
             <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#6338E8] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
                 2
               </span>
               <h3 className="text-sm font-bold text-[#171B35]">Pick Date &amp; Time Window *</h3>
@@ -679,46 +688,56 @@ export default function BookingForm({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#171B35] mb-1">Booking Date *</label>
+                <label className="block text-[11px] font-semibold text-[#5A607F] mb-1">Booking Date *</label>
                 <input
                   type="date"
                   min={todayIso}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#E7E8F1] rounded-xl text-xs font-semibold text-[#171B35] bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition cursor-pointer"
+                  className="w-full px-3 py-2.5 border border-[#E7E5F8] rounded-xl text-xs font-semibold text-[#171B35] bg-white/90 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition cursor-pointer"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#171B35] mb-1">Start Time *</label>
-                <select
-                  value={startTime}
-                  onChange={(e) => {
-                    setStartTime(e.target.value);
-                    setActiveQuickSlot('');
-                  }}
-                  className="w-full px-3 py-2 border border-[#E7E8F1] rounded-xl text-xs font-semibold text-[#171B35] bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition cursor-pointer"
-                >
-                  {STANDARD_TIMES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
+                <label className="block text-[11px] font-semibold text-[#5A607F] mb-1">Start Time *</label>
+                <div className="relative">
+                  <select
+                    value={startTime}
+                    onChange={(e) => {
+                      setStartTime(e.target.value);
+                      setActiveQuickSlot('');
+                    }}
+                    className="w-full pl-3 pr-8 py-2.5 border border-[#E7E5F8] rounded-xl text-xs font-semibold text-[#171B35] bg-white/90 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition appearance-none cursor-pointer"
+                  >
+                    {STANDARD_TIMES.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                  <svg className="w-3.5 h-3.5 text-[#737995] absolute right-2.5 top-3 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#171B35] mb-1">End Time *</label>
-                <select
-                  value={endTime}
-                  onChange={(e) => {
-                    setEndTime(e.target.value);
-                    setActiveQuickSlot('');
-                  }}
-                  className="w-full px-3 py-2 border border-[#E7E8F1] rounded-xl text-xs font-semibold text-[#171B35] bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition cursor-pointer"
-                >
-                  {STANDARD_TIMES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
+                <label className="block text-[11px] font-semibold text-[#5A607F] mb-1">End Time *</label>
+                <div className="relative">
+                  <select
+                    value={endTime}
+                    onChange={(e) => {
+                      setEndTime(e.target.value);
+                      setActiveQuickSlot('');
+                    }}
+                    className="w-full pl-3 pr-8 py-2.5 border border-[#E7E5F8] rounded-xl text-xs font-semibold text-[#171B35] bg-white/90 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition appearance-none cursor-pointer"
+                  >
+                    {STANDARD_TIMES.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                  <svg className="w-3.5 h-3.5 text-[#737995] absolute right-2.5 top-3 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
               </div>
             </div>
 
@@ -734,10 +753,10 @@ export default function BookingForm({
                   key={slot.key}
                   type="button"
                   onClick={() => handleSelectQuickSlot(slot.key)}
-                  className={`py-2 px-2.5 rounded-xl text-[11px] font-bold transition cursor-pointer text-center border ${
+                  className={`py-2 px-2.5 rounded-xl text-[11px] font-semibold transition cursor-pointer text-center border ${
                     activeQuickSlot === slot.key
-                      ? 'bg-[#EDE9FE] text-[#6338E8] border-[#6338E8]'
-                      : 'bg-[#F8F9FD] text-[#171B35] border-[#E7E8F1] hover:bg-slate-100'
+                      ? 'bg-gradient-to-br from-[#EDE9FE] to-white text-[#5B32E8] border-[#7C4DFF] shadow-2xs'
+                      : 'bg-white/80 text-[#475569] border-[#E7E5F8] hover:bg-[#FAF8FF]'
                   }`}
                 >
                   <span className="block leading-tight">{slot.label}</span>
@@ -773,23 +792,33 @@ export default function BookingForm({
             )}
           </div>
 
-          {/* Step 3: Quantity, Purpose & Notes */}
-          <div className="space-y-3.5 pt-2 border-t border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#6338E8] text-white text-xs font-bold flex items-center justify-center shrink-0">
-                3
-              </span>
-              <h3 className="text-sm font-bold text-[#171B35]">Quantity &amp; Purpose *</h3>
+          {/* Step 3 Glass Card */}
+          <div className="bg-white/75 backdrop-blur-md border border-white/90 rounded-2xl p-4.5 sm:p-5 shadow-[0_6px_24px_rgba(99,56,232,0.05)] space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
+                  3
+                </span>
+                <h3 className="text-sm font-bold text-[#171B35]">Quantity &amp; Purpose *</h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowOptionalNotes((prev) => !prev)}
+                className="text-[11px] font-semibold text-[#6338E8] hover:underline cursor-pointer"
+              >
+                {showOptionalNotes ? 'Hide pickup notes' : '+ Add pickup notes'}
+              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
               <div className="sm:col-span-4">
-                <label className="block text-[11px] font-bold text-[#171B35] mb-1">Quantity *</label>
-                <div className="flex items-center border border-[#E7E8F1] rounded-xl bg-[#F8F9FD] overflow-hidden">
+                <label className="block text-[11px] font-semibold text-[#5A607F] mb-1">Quantity *</label>
+                <div className="flex items-center border border-[#E7E5F8] rounded-xl bg-white/90 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="px-3 py-2 text-sm font-bold text-[#475569] hover:bg-slate-200/60 transition cursor-pointer"
+                    className="px-3 py-2 text-sm font-bold text-[#475569] hover:bg-[#EDE9FE]/50 hover:text-[#6338E8] transition cursor-pointer"
                   >
                     &minus;
                   </button>
@@ -806,7 +835,7 @@ export default function BookingForm({
                     onClick={() =>
                       setQuantity((q) => Math.min(isCustomMode ? 25 : Math.max(1, totalCapacityDisplay), q + 1))
                     }
-                    className="px-3 py-2 text-sm font-bold text-[#475569] hover:bg-slate-200/60 transition cursor-pointer"
+                    className="px-3 py-2 text-sm font-bold text-[#475569] hover:bg-[#EDE9FE]/50 hover:text-[#6338E8] transition cursor-pointer"
                   >
                     +
                   </button>
@@ -814,46 +843,48 @@ export default function BookingForm({
               </div>
 
               <div className="sm:col-span-8">
-                <label className="block text-[11px] font-bold text-[#171B35] mb-1">Booking Purpose / Coursework *</label>
+                <label className="block text-[11px] font-semibold text-[#5A607F] mb-1">Booking Purpose / Coursework *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Capstone Cinematography, Lab Experiment"
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
-                  className="w-full px-3.5 py-2 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-medium bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                  className="w-full px-3.5 py-2.5 border border-[#E7E5F8] rounded-xl text-xs sm:text-sm text-[#171B35] font-medium bg-white/90 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-[#171B35] mb-1">Additional Notes (Optional)</label>
-              <textarea
-                rows={2}
-                placeholder="Any accessories needed, pickup instructions, or special setup notes..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3.5 py-2 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] font-medium bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
-              />
-            </div>
+            {(showOptionalNotes || notes.trim().length > 0) && (
+              <div>
+                <label className="block text-[11px] font-semibold text-[#5A607F] mb-1">Additional Notes (Optional)</label>
+                <textarea
+                  rows={2}
+                  placeholder="Any accessories needed, pickup instructions, or special setup notes..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full px-3.5 py-2 border border-[#E7E5F8] rounded-xl text-xs sm:text-sm text-[#171B35] font-medium bg-white/90 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                />
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right Column (5 cols): Sticky Live Reservation Summary */}
-        <div className="lg:col-span-5 lg:sticky lg:top-6 bg-[#F8F9FD] rounded-2xl border border-[#E7E8F1] p-5 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-[#E7E8F1] pb-3.5">
+        {/* Right Column (5 cols): Sticky Glassmorphic Reservation Summary */}
+        <div className="lg:col-span-5 lg:sticky lg:top-24 bg-gradient-to-b from-white/90 via-[#FAF8FF]/90 to-[#F1EEFE]/90 backdrop-blur-xl rounded-3xl border border-white/95 shadow-[0_14px_36px_rgba(99,56,232,0.10)] p-5 sm:p-6 space-y-5">
+          <div className="flex items-center justify-between border-b border-[#E7E5F8] pb-3.5">
             <div>
               <h3 className="text-sm font-bold text-[#171B35]">Booking Summary</h3>
               <p className="text-[11px] text-[#737995]">Live slot check before submission</p>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-white border border-[#E7E8F1] text-[10px] font-bold text-[#6338E8] uppercase tracking-wider">
+            <span className="px-2.5 py-1 rounded-full bg-white/90 border border-[#DDD6FE] text-[10px] font-bold text-[#6338E8] uppercase tracking-wider shadow-2xs">
               {isCustomMode ? 'Custom Tier' : 'Catalogue'}
             </span>
           </div>
 
-          {/* Selected Item Preview */}
-          <div className="bg-white rounded-xl border border-[#E7E8F1] p-3.5 flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-[#F8F9FD] border border-[#E7E8F1] overflow-hidden flex items-center justify-center shrink-0">
+          {/* Selected Item Glass Tile */}
+          <div className="bg-white/85 backdrop-blur-sm rounded-2xl border border-white p-3.5 flex items-center gap-3.5 shadow-2xs">
+            <div className="w-13 h-13 rounded-xl bg-[#F5F6FC] border border-[#E7E5F8] overflow-hidden flex items-center justify-center shrink-0">
               {isCustomMode ? (
                 customItemImage ? (
                   <img src={customItemImage} alt="Custom item" className="w-full h-full object-cover" />
@@ -890,18 +921,18 @@ export default function BookingForm({
             </div>
           </div>
 
-          {/* Summary Rows */}
-          <div className="space-y-2.5 text-xs">
+          {/* Glass Summary Rows */}
+          <div className="bg-white/65 backdrop-blur-sm border border-white rounded-2xl p-3.5 space-y-2.5 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[#737995] font-medium">Date</span>
+              <span className="text-[#5A607F] font-medium">Date</span>
               <span className="font-bold text-[#171B35] tabular-nums">{formattedDate}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#737995] font-medium">Time Window</span>
+              <span className="text-[#5A607F] font-medium">Time Window</span>
               <span className="font-bold text-[#171B35] tabular-nums">{startTime} &ndash; {endTime}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#737995] font-medium">Quantity</span>
+              <span className="text-[#5A607F] font-medium">Quantity</span>
               <span className="font-bold text-[#171B35] tabular-nums">{quantity} Unit(s)</span>
             </div>
           </div>
@@ -954,11 +985,11 @@ export default function BookingForm({
           ) : null}
 
           {/* Action Buttons */}
-          <div className="space-y-2.5 pt-2 border-t border-[#E7E8F1]">
+          <div className="space-y-2.5 pt-2 border-t border-[#E7E5F8]">
             <button
               type="submit"
               disabled={isSubmitting || (!isCustomMode && !selectedResource)}
-              className="w-full py-3 px-5 bg-[#6338E8] hover:bg-[#5228D3] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-[#6338E8]/20 transition flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 px-5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold rounded-xl shadow-lg shadow-[#6338E8]/25 transition flex items-center justify-center gap-2 cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -970,7 +1001,7 @@ export default function BookingForm({
               <button
                 type="button"
                 onClick={onCancel}
-                className="w-full py-2.5 px-4 border border-[#E7E8F1] bg-white hover:bg-slate-50 text-[#737995] hover:text-[#171B35] text-xs font-bold rounded-xl transition cursor-pointer"
+                className="w-full py-2.5 px-4 border border-white bg-white/80 hover:bg-white text-[#5A607F] hover:text-[#171B35] text-xs font-semibold rounded-xl transition cursor-pointer"
               >
                 Cancel
               </button>
