@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
-import { bookingStore } from '@/store/booking-store';
+import { bookingStore, fetchBookingByIdFromApi, fetchBookingsFromApi } from '@/store/booking-store';
+import { fetchIssuesFromApi } from '@/store/issue-return-store';
 import { resourceStore } from '@/store/resource-store';
 import { Booking } from '@/types/booking';
 import { Resource } from '@/types/resource';
@@ -31,6 +32,9 @@ export default function AdminBookingDetailPage({
 
   useEffect(() => {
     const unsub = bookingStore.subscribe(() => setBooking(bookingStore.getById(bookingId)));
+    fetchBookingByIdFromApi(bookingId);
+    fetchBookingsFromApi(true);
+    fetchIssuesFromApi();
     return () => unsub();
   }, [bookingId]);
 

@@ -83,6 +83,13 @@ function mapApiBookingToFrontend(b: any): Booking {
     issuedAt: b.issuedAt,
     expectedReturnDate: b.expectedReturnDate,
     actualReturnDate: b.actualReturnDate,
+    returnedCondition: b.returnedCondition,
+    returnRemarks: b.returnRemarks,
+    issueReference: b.issueReference,
+    issueStatus: b.issueStatus,
+    issuedQuantity: b.issuedQuantity,
+    returnedQuantity: b.returnedQuantity,
+    outstandingQuantity: b.outstandingQuantity,
   };
 }
 
@@ -971,6 +978,10 @@ export const bookingStore = {
               ...b,
               issuedAt: new Date().toISOString(),
               expectedReturnDate,
+              issueStatus: 'ISSUED',
+              issuedQuantity: b.quantity,
+              returnedQuantity: 0,
+              outstandingQuantity: b.quantity,
               updatedAt: new Date().toISOString(),
             }
           : b
@@ -1000,6 +1011,14 @@ export const bookingStore = {
               actualReturnDate: new Date().toISOString().split('T')[0],
               returnedCondition,
               returnRemarks,
+              issueStatus:
+                returnedCondition === 'Damaged'
+                  ? 'DAMAGED'
+                  : returnedCondition === 'Missing'
+                  ? 'MISSING'
+                  : 'RETURNED',
+              returnedQuantity: b.issuedQuantity || b.quantity,
+              outstandingQuantity: 0,
               updatedAt: new Date().toISOString(),
             }
           : b

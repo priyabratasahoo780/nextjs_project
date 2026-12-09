@@ -1,4 +1,5 @@
 import { Response, NextFunction } from 'express';
+import mongoose from 'mongoose';
 import { IAuthRequest } from '../middleware/auth.middleware.js';
 import { Return } from '../models/Return.model.js';
 import { Issue } from '../models/Issue.model.js';
@@ -13,8 +14,14 @@ export const createReturn = async (req: IAuthRequest, res: Response, next: NextF
   try {
     const { issueId, returnedQuantity, condition, damageDescription, missingDescription, notes } = req.body;
 
-    const issue = await Issue.findById(issueId);
+    const issue = mongoose.Types.ObjectId.isValid(issueId)
+      ? await Issue.findById(issueId)
+      : await Issue.findOne({ issueReference: issueId });
     if (!issue) throw new ApiError(404, 'Issue record not found.');
+
+    if ((issue.universityCode || '').toUpperCase() !== (req.user!.universityCode || '').toUpperCase()) {
+      throw new ApiError(403, 'Access denied: cannot process returns outside your university.');
+    }
 
     if (issue.outstandingQuantity <= 0) {
       throw new ApiError(400, 'All equipment has already been returned.');
@@ -68,17 +75,21 @@ export const createReturn = async (req: IAuthRequest, res: Response, next: NextF
 
     await issue.save();
 
-    // If fully returned, mark booking as COMPLETED
+    // If fully returned, mark booking as COMPLETED with condition metadata
     if (issue.outstandingQuantity === 0) {
+      const formattedCondition =
+        condition.charAt(0).toUpperCase() + condition.slice(1).toLowerCase();
       await Booking.findByIdAndUpdate(issue.bookingId, {
         status: 'COMPLETED',
         actualReturnDate: today,
+        returnedCondition: formattedCondition,
+        returnRemarks: notes || damageDescription || missingDescription || undefined,
         $push: {
           statusHistory: {
             status: 'COMPLETED',
             changedAt: new Date(),
             changedBy: req.user!.name,
-            notes: `All equipment returned. Condition: ${condition}`,
+            notes: `All equipment returned. Condition: ${formattedCondition}`,
           },
         },
       });

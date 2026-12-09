@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import { IAuthRequest } from '../middleware/auth.middleware.js';
 import { Booking } from '../models/Booking.model.js';
+import { Issue } from '../models/Issue.model.js';
 import { Resource } from '../models/Resource.model.js';
 import { User } from '../models/User.model.js';
 import { ActivityLog } from '../models/ActivityLog.model.js';
@@ -117,6 +118,42 @@ export const createBooking = async (req: IAuthRequest, res: Response, next: Next
   }
 };
 
+async function enrichBookingsWithIssueProgress(bookings: any[]): Promise<any[]> {
+  if (!bookings.length) return [];
+  const bookingIds = bookings.map((b) => b._id).filter(Boolean);
+  const issues = await Issue.find({ bookingId: { $in: bookingIds } }).lean();
+  const issueByBookingId = new Map<string, any>();
+  for (const iss of issues) {
+    if (iss.bookingId) {
+      issueByBookingId.set(iss.bookingId.toString(), iss);
+    }
+  }
+
+  return bookings.map((b) => {
+    const obj = typeof b.toObject === 'function' ? b.toObject() : { ...b };
+    const linkedIssue = issueByBookingId.get(obj._id?.toString());
+    if (linkedIssue) {
+      obj.issuedAt = obj.issuedAt || linkedIssue.createdAt || linkedIssue.issueDate;
+      obj.expectedReturnDate = obj.expectedReturnDate || linkedIssue.expectedReturnDate;
+      obj.actualReturnDate = obj.actualReturnDate || linkedIssue.actualReturnDate;
+      obj.issueReference = linkedIssue.issueReference;
+      obj.issueStatus = linkedIssue.status;
+      obj.issuedQuantity = linkedIssue.issuedQuantity;
+      obj.returnedQuantity = linkedIssue.returnedQuantity || 0;
+      obj.outstandingQuantity = linkedIssue.outstandingQuantity;
+      if (!obj.returnedCondition && (linkedIssue.status === 'DAMAGED' || linkedIssue.status === 'MISSING' || linkedIssue.status === 'RETURNED')) {
+        obj.returnedCondition =
+          linkedIssue.status === 'DAMAGED'
+            ? 'Damaged'
+            : linkedIssue.status === 'MISSING'
+            ? 'Missing'
+            : 'Good';
+      }
+    }
+    return obj;
+  });
+}
+
 export const getAllBookings = async (req: IAuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { status, category, date, search, page = '1', limit = '20', sort = '-createdAt' } = req.query;
@@ -142,10 +179,11 @@ export const getAllBookings = async (req: IAuthRequest, res: Response, next: Nex
       Booking.find(filter).sort(sort as string).skip(skip).limit(limitNum),
       Booking.countDocuments(filter),
     ]);
+    const enrichedBookings = await enrichBookingsWithIssueProgress(bookings);
 
     res.status(200).json(
       new ApiResponse(200, {
-        bookings,
+        bookings: enrichedBookings,
         pagination: { page: pageNum, limit: limitNum, total, totalPages: Math.ceil(total / limitNum) },
       }, 'Bookings fetched.')
     );
@@ -168,10 +206,11 @@ export const getMyBookings = async (req: IAuthRequest, res: Response, next: Next
       Booking.find(filter).sort(sort as string).skip(skip).limit(limitNum),
       Booking.countDocuments(filter),
     ]);
+    const enrichedBookings = await enrichBookingsWithIssueProgress(bookings);
 
     res.status(200).json(
       new ApiResponse(200, {
-        bookings,
+        bookings: enrichedBookings,
         pagination: { page: pageNum, limit: limitNum, total, totalPages: Math.ceil(total / limitNum) },
       }, 'Your bookings fetched.')
     );
@@ -193,7 +232,8 @@ export const getBookingById = async (req: IAuthRequest, res: Response, next: Nex
       throw new ApiError(403, 'Access denied.');
     }
 
-    res.status(200).json(new ApiResponse(200, booking, 'Booking fetched.'));
+    const [enrichedBooking] = await enrichBookingsWithIssueProgress([booking]);
+    res.status(200).json(new ApiResponse(200, enrichedBooking, 'Booking fetched.'));
   } catch (error) {
     next(error);
   }

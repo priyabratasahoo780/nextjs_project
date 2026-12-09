@@ -10,7 +10,7 @@ import {
   IssueStatus,
   ReturnCondition,
 } from '../types/issue-return';
-import { bookingStore } from './booking-store';
+import { bookingStore, fetchBookingByIdFromApi } from './booking-store';
 import { resourceStore } from './resource-store';
 import { authStore } from './auth-store';
 import { API_BASE_URL } from '../lib/constants';
@@ -434,6 +434,7 @@ export const issueReturnStore = {
               };
               saveToStorage();
               notify();
+              fetchBookingByIdFromApi(booking.id);
             }
           })
           .catch(() => console.info('[ResourceHub] Issue creation sync deferred.'));
@@ -549,6 +550,36 @@ export const issueReturnStore = {
 
     saveToStorage();
     notify();
+
+    if (typeof window !== 'undefined') {
+      const token = getAuthToken();
+      if (token && !issue.bookingId.startsWith('BK-')) {
+        fetch(`${API_URL}/returns`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            issueId: issue.id,
+            returnedQuantity: Number(input.returningQuantity),
+            condition: input.condition.toUpperCase(),
+            damageDescription:
+              input.condition === 'Damaged' ? input.damageDescription?.trim() || undefined : undefined,
+            missingDescription:
+              input.condition === 'Missing' ? input.missingReason?.trim() || undefined : undefined,
+            notes: input.adminNotes?.trim() || undefined,
+          }),
+        })
+          .then(async (res) => {
+            if (res.ok) {
+              fetchIssuesFromApi();
+              fetchBookingByIdFromApi(issue.bookingId);
+            }
+          })
+          .catch(() => console.info('[ResourceHub] Return check-in sync deferred.'));
+      }
+    }
 
     return { success: true, returnEntry: returnAudit };
   },

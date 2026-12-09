@@ -32,6 +32,8 @@ export interface IBooking extends Document {
   issuedAt?: Date;
   expectedReturnDate?: string;
   actualReturnDate?: string;
+  returnedCondition?: string;
+  returnRemarks?: string;
   universityCode: string;
   universityName?: string;
   createdAt: Date;
@@ -145,6 +147,14 @@ const bookingSchema = new Schema<IBooking>(
     },
     actualReturnDate: {
       type: String,
+    },
+    returnedCondition: {
+      type: String,
+      trim: true,
+    },
+    returnRemarks: {
+      type: String,
+      trim: true,
     },
     universityCode: {
       type: String,

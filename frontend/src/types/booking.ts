@@ -33,6 +33,11 @@ export interface Booking {
   actualReturnDate?: string;
   returnedCondition?: 'Excellent' | 'Good' | 'Damaged' | 'Missing';
   returnRemarks?: string;
+  issueReference?: string;
+  issueStatus?: string;
+  issuedQuantity?: number;
+  returnedQuantity?: number;
+  outstandingQuantity?: number;
   universityCode?: string;
   universityName?: string;
 }

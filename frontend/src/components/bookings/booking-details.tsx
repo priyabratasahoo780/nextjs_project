@@ -59,14 +59,22 @@ export default function BookingDetails({
             </span>
             <span
               className={`text-[10px] font-semibold block mt-0.5 ${
-                booking.status === 'Approved'
+                booking.status === 'Completed'
+                  ? 'text-emerald-600'
+                  : booking.issuedAt
+                  ? 'text-[#6338E8]'
+                  : booking.status === 'Approved'
                   ? 'text-emerald-600'
                   : booking.status === 'Rejected' || booking.status === 'Cancelled'
                   ? 'text-rose-600'
                   : 'text-amber-600'
               }`}
             >
-              {booking.status === 'Approved'
+              {booking.status === 'Completed'
+                ? `Returned (${booking.returnedCondition || 'Good'}) — Case Closed`
+                : booking.issuedAt
+                ? `Dispatched — Return by ${booking.expectedReturnDate || booking.date}`
+                : booking.status === 'Approved'
                 ? 'Cleared — Show QR at desk pickup'
                 : booking.status === 'Rejected'
                 ? 'Request Declined'
