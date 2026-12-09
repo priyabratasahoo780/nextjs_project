@@ -56,12 +56,8 @@ export default function AdminDashboardPage() {
   const cancelledList = bookings.filter((b) => b.status === 'Cancelled');
   const rejectedList = bookings.filter((b) => b.status === 'Rejected');
 
-  const bookedCount = isDemo ? (approvedList.length || 1) : approvedList.length;
   const pendingCount = isDemo ? (pendingList.length || 1) : pendingList.length;
   const approvedCount = isDemo ? (approvedList.length || 1) : approvedList.length;
-  const rejectedCount = rejectedList.length;
-  const completedCount = completedList.length;
-  const cancelledCount = cancelledList.length;
   const overdueCount = issueReturnStore.getOverdueIssues().length;
   const maintenanceCount = resources.filter((r) => r.status === 'Maintenance').length;
 
@@ -261,57 +257,7 @@ export default function AdminDashboardPage() {
     };
   });
 
-  // Top Booked Equipment computed from real university bookings & resources
-  const topBookedEquipment = (() => {
-    if (isDemo && bookings.length === 0) {
-      return [
-        {
-          rank: 1,
-          name: 'Apple MacBook Pro 16"',
-          category: 'Laptops',
-          units: 1,
-          percent: 100,
-          image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80',
-        },
-        {
-          rank: 2,
-          name: 'Sony Cinema FX3 Kit',
-          category: 'Cameras',
-          units: 1,
-          percent: 100,
-          image: 'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=800&q=80',
-        },
-      ];
-    }
-
-    const statsMap = new Map<string, { name: string; category: string; units: number; image: string }>();
-    bookings
-      .filter((b) => b.status !== 'Cancelled' && b.status !== 'Rejected')
-      .forEach((b) => {
-        const key = b.resourceId || b.resourceName;
-        const matchedRes = resources.find((r) => r.id === b.resourceId || r.name === b.resourceName);
-        const existing = statsMap.get(key) || {
-          name: b.resourceName,
-          category: b.category || 'General',
-          units: 0,
-          image: b.resourceImageUrl || matchedRes?.imageUrl || '',
-        };
-        existing.units += b.quantity;
-        statsMap.set(key, existing);
-      });
-
-    const sorted = Array.from(statsMap.values()).sort((a, b) => b.units - a.units).slice(0, 5);
-    const maxUnits = sorted[0]?.units || 1;
-    return sorted.map((item, idx) => ({
-      rank: idx + 1,
-      ...item,
-      percent: Math.round((item.units / maxUnits) * 100),
-    }));
-  })();
-
-  const recentBookingsList = bookings.slice(0, 5);
-  const totalStatusRecords = bookings.length;
-  const pct = (count: number) => (totalStatusRecords > 0 ? Math.round((count / totalStatusRecords) * 100) : 0);
+  const recentBookingsList = bookings.slice(0, 6);
   const activeCategoryTiersCount = fleetCategories.filter((c) => c.total > 0).length;
   const maxTrendBookings = Math.max(...trendData.points.map((p) => p.bookings), 0);
   const yAxisMax = Math.max(5, Math.ceil(maxTrendBookings / 5) * 5);
@@ -334,8 +280,8 @@ export default function AdminDashboardPage() {
     return (
       <div className="space-y-6 pb-12 animate-pulse">
         <div className="h-16 bg-white/80 rounded-2xl border border-[#E7E8F1]" />
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-          {Array.from({ length: 7 }).map((_, idx) => (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
             <div key={idx} className="h-24 bg-white/80 rounded-2xl border border-[#E7E8F1]" />
           ))}
         </div>
@@ -349,9 +295,9 @@ export default function AdminDashboardPage() {
 
   const kpiCards = [
     {
-      label: 'RESOURCES',
+      label: 'TOTAL RESOURCES',
       value: totalResourcesCount,
-      sub: `${totalUnitsTracked} units tracked`,
+      sub: `${totalUnitsTracked} units in campus fleet`,
       href: '/admin/resources',
       accent: 'text-[#6338E8]',
       iconBg: 'bg-[#EDE9FE] text-[#6338E8]',
@@ -365,9 +311,9 @@ export default function AdminDashboardPage() {
       ),
     },
     {
-      label: 'AVAILABLE',
+      label: 'AVAILABLE UNITS',
       value: availableUnits,
-      sub: 'Ready for checkout',
+      sub: `${fleetReadyPct}% ready for checkout`,
       href: '/admin/inventory',
       accent: 'text-emerald-600',
       iconBg: 'bg-emerald-50 text-emerald-600',
@@ -380,27 +326,13 @@ export default function AdminDashboardPage() {
       ),
     },
     {
-      label: 'BOOKED',
-      value: bookedCount,
-      sub: 'Active loans',
-      href: '/admin/issue-return',
-      accent: 'text-amber-600',
-      iconBg: 'bg-amber-50 text-amber-600',
-      borderHover: 'hover:border-amber-300',
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-    },
-    {
-      label: 'PENDING',
+      label: 'PENDING APPROVALS',
       value: pendingCount,
-      sub: 'Require review',
+      sub: pendingCount > 0 ? 'Requires admin review' : 'All requests cleared',
       href: '/admin/bookings',
-      accent: 'text-blue-600',
-      iconBg: 'bg-blue-50 text-blue-600',
-      borderHover: 'hover:border-blue-300',
+      accent: pendingCount > 0 ? 'text-amber-600' : 'text-[#171B35]',
+      iconBg: pendingCount > 0 ? 'bg-amber-50 text-amber-600' : 'bg-[#F5F6FC] text-[#6338E8]',
+      borderHover: 'hover:border-amber-300',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -411,45 +343,16 @@ export default function AdminDashboardPage() {
       ),
     },
     {
-      label: 'APPROVED',
+      label: 'ACTIVE & OVERDUE',
       value: approvedCount,
-      sub: 'Confirmed slots',
-      href: '/admin/bookings',
-      accent: 'text-[#171B35]',
-      iconBg: 'bg-emerald-50 text-emerald-600',
-      borderHover: 'hover:border-emerald-300',
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
-      ),
-    },
-    {
-      label: 'REJECTED',
-      value: rejectedCount,
-      sub: 'Declined slots',
-      href: '/admin/bookings',
-      accent: rejectedCount > 0 ? 'text-rose-600' : 'text-[#5A607F]',
-      iconBg: rejectedCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-[#F5F6FC] text-[#737995]',
-      borderHover: 'hover:border-rose-300',
-      icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-          <line x1="18" y1="6" x2="6" y2="18" />
-          <line x1="6" y1="6" x2="18" y2="18" />
-        </svg>
-      ),
-    },
-    {
-      label: 'OVERDUE',
-      value: overdueCount,
-      sub: overdueCount > 0 ? 'Action required' : 'All returns on time',
-      href: '/admin/issue-return/overdue',
-      accent: overdueCount > 0 ? 'text-rose-600' : 'text-emerald-600',
-      iconBg: overdueCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600',
-      borderHover: overdueCount > 0 ? 'hover:border-rose-300' : 'hover:border-emerald-300',
+      sub: overdueCount > 0 ? `${overdueCount} overdue loan(s)` : 'All loans on schedule',
+      href: overdueCount > 0 ? '/admin/issue-return/overdue' : '/admin/issue-return',
+      accent: overdueCount > 0 ? 'text-rose-600' : 'text-blue-600',
+      iconBg: overdueCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600',
+      borderHover: overdueCount > 0 ? 'hover:border-rose-300' : 'hover:border-blue-300',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       ),
     },
@@ -576,24 +479,24 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* 7 Interactive KPI Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      {/* 4 High-Signal KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiCards.map((kpi) => (
           <Link
             key={kpi.label}
             href={kpi.href}
-            className={`group bg-white p-4 rounded-2xl border border-[#E7E8F1] ${kpi.borderHover} shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all`}
+            className={`group bg-white p-5 rounded-2xl border border-[#E7E8F1] ${kpi.borderHover} shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${kpi.accent}`}>
+              <span className={`text-[11px] font-bold uppercase tracking-wider ${kpi.accent}`}>
                 {kpi.label}
               </span>
-              <div className={`w-7 h-7 rounded-lg ${kpi.iconBg} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}>
+              <div className={`w-8 h-8 rounded-xl ${kpi.iconBg} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}>
                 {kpi.icon}
               </div>
             </div>
-            <p className={`text-2xl font-bold tabular-nums mt-2 ${kpi.accent}`}>{kpi.value}</p>
-            <p className="text-[11px] text-[#737995] mt-0.5 truncate">{kpi.sub}</p>
+            <p className={`text-3xl font-bold tabular-nums mt-2 ${kpi.accent}`}>{kpi.value}</p>
+            <p className="text-xs text-[#737995] mt-1 truncate">{kpi.sub}</p>
           </Link>
         ))}
       </div>
@@ -932,32 +835,31 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Row 2: Recent Booking Requests + System Alerts & Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Recent Booking Requests Table */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
+      {/* Row 2: Unified Booking Queue (with Inline Actions) + System Alerts */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left (7 cols): Recent Booking Requests & Quick Approvals */}
+        <div className="lg:col-span-7 bg-white p-5 sm:p-6 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <circle cx="12" cy="12" r="10" />
                     <polyline points="12 6 12 12 16 14" />
                   </svg>
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-[#171B35] text-base leading-tight">Recent Booking Requests</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Latest 5 requests across all categories</p>
+                  <h3 className="font-bold text-[#171B35] text-base leading-tight">Recent Booking Requests</h3>
+                  <p className="text-xs text-[#737995] mt-0.5">Review incoming requests or approve pending slots directly</p>
                 </div>
               </div>
 
               <Link href="/admin/bookings" className="text-xs font-bold text-[#6338E8] hover:underline flex items-center gap-1 shrink-0">
-                <span>View All</span>
+                <span>Manage All</span>
                 <span>&rarr;</span>
               </Link>
             </div>
 
-            {/* Table or Clean Empty State */}
             {recentBookingsList.length === 0 ? (
               <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
                 <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
@@ -967,7 +869,7 @@ export default function AdminDashboardPage() {
                 </div>
                 <p className="text-xs font-semibold text-[#171B35]">No Booking Requests Yet</p>
                 <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
-                  Incoming reservation requests from your students and faculty will appear here for review.
+                  Incoming reservation requests from your students and faculty will appear here for one-click approval.
                 </p>
               </div>
             ) : (
@@ -975,22 +877,22 @@ export default function AdminDashboardPage() {
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-slate-100 text-[10px] uppercase font-bold text-[#737995] tracking-wider">
-                      <th className="pb-2">REF. NO.</th>
-                      <th className="pb-2">STUDENT / USER</th>
-                      <th className="pb-2">RESOURCE</th>
-                      <th className="pb-2">DATE &amp; TIME</th>
-                      <th className="pb-2 text-right">STATUS</th>
+                      <th className="pb-2">Reference</th>
+                      <th className="pb-2">Requester</th>
+                      <th className="pb-2">Resource</th>
+                      <th className="pb-2">Schedule</th>
+                      <th className="pb-2 text-right">Status / Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {recentBookingsList.map((b) => (
                       <tr key={b.id} className="hover:bg-slate-50/60 transition">
-                        <td className="py-3 font-mono font-bold text-[#6338E8]">
+                        <td className="py-3 font-mono font-bold text-[#6338E8] whitespace-nowrap pr-2">
                           <Link href={`/admin/bookings/${b.id}`} className="hover:underline">
                             {b.bookingReference}
                           </Link>
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 pr-2">
                           <div className="flex items-center gap-2">
                             <div className="w-6 h-6 rounded-full bg-[#EDE9FE] text-[#6338E8] font-bold text-[10px] flex items-center justify-center shrink-0">
                               {(b.userName || 'U').charAt(0).toUpperCase()}
@@ -998,31 +900,48 @@ export default function AdminDashboardPage() {
                             <span className="font-semibold text-[#171B35] truncate max-w-[110px]">{b.userName}</span>
                           </div>
                         </td>
-                        <td className="py-3">
-                          <span className="font-semibold text-[#171B35] truncate max-w-[140px] block">
+                        <td className="py-3 pr-2">
+                          <span className="font-semibold text-[#171B35] truncate max-w-[130px] block">
                             {b.resourceName}
                           </span>
                         </td>
-                        <td className="py-3 tabular-nums">
+                        <td className="py-3 tabular-nums whitespace-nowrap pr-2">
                           <span className="font-semibold text-[#171B35] block">{b.date}</span>
                           <span className="text-[10px] text-[#737995] block">
                             {b.startTime} &ndash; {b.endTime}
                           </span>
                         </td>
-                        <td className="py-3 text-right">
-                          <span
-                            className={`px-2.5 py-1 rounded-full font-semibold text-[11px] inline-flex items-center gap-1 ${
-                              b.status === 'Approved'
-                                ? 'bg-[#DCFCE7] text-[#16A34A]'
-                                : b.status === 'Pending'
-                                ? 'bg-[#FEF3C7] text-[#B45309]'
-                                : b.status === 'Rejected'
-                                ? 'bg-[#FEE2E2] text-[#EF4444]'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            {b.status}
-                          </span>
+                        <td className="py-3 text-right whitespace-nowrap">
+                          {b.status === 'Pending' ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleApprove(b.id)}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition cursor-pointer"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDecline(b.id)}
+                                className="px-2 py-1 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-lg font-bold text-[11px] transition cursor-pointer"
+                              >
+                                Decline
+                              </button>
+                            </div>
+                          ) : (
+                            <span
+                              className={`px-2.5 py-1 rounded-full font-semibold text-[11px] inline-flex items-center gap-1 ${
+                                b.status === 'Approved'
+                                  ? 'bg-[#DCFCE7] text-[#16A34A]'
+                                  : b.status === 'Rejected'
+                                  ? 'bg-[#FEE2E2] text-[#EF4444]'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {b.status}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1033,37 +952,31 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
-            <span>Showing recent requests</span>
+            <span>Showing latest requests</span>
             <Link href="/admin/bookings" className="text-[#6338E8] font-bold hover:underline">
               View All {bookings.length} Bookings &rarr;
             </Link>
           </div>
         </div>
 
-        {/* Right: System Alerts & Actions */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
+        {/* Right (5 cols): System Alerts & Quick Controls */}
+        <div className="lg:col-span-5 bg-white p-5 sm:p-6 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-[#171B35] text-base leading-tight">System Alerts &amp; Actions</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Important events requiring attention</p>
+                  <h3 className="font-bold text-[#171B35] text-base leading-tight">Operational Alerts</h3>
+                  <p className="text-xs text-[#737995] mt-0.5">Items requiring quick administrator action</p>
                 </div>
               </div>
-
-              <Link href="/admin/bookings" className="text-xs font-bold text-[#6338E8] hover:underline flex items-center gap-1 shrink-0">
-                <span>View All</span>
-                <span>&rarr;</span>
-              </Link>
             </div>
 
-            {/* 3 Clickable Alert Cards (Calm when 0, highlighted only when action required) */}
             <div className="space-y-3 pt-2">
               <Link
                 href="/admin/issue-return/overdue"
@@ -1088,15 +1001,14 @@ export default function AdminDashboardPage() {
                     </svg>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-xs text-[#171B35]">Overdue Items</h4>
+                    <h4 className="font-semibold text-xs text-[#171B35]">Overdue Returns</h4>
                     <p className="text-[11px] text-[#737995] mt-0.5">
                       {overdueCount === 0
                         ? 'No overdue items at the moment.'
-                        : `${overdueCount} overdue loan(s) require immediate follow-up.`}
+                        : `${overdueCount} overdue loan(s) need follow-up.`}
                     </p>
                   </div>
                 </div>
-
                 <span
                   className={`w-7 h-7 rounded-full font-bold tabular-nums text-xs flex items-center justify-center shrink-0 ${
                     overdueCount > 0 ? 'bg-[#FEE2E2] text-[#EF4444]' : 'bg-white border border-[#E7E8F1] text-[#737995]'
@@ -1131,11 +1043,10 @@ export default function AdminDashboardPage() {
                     <p className="text-[11px] text-[#737995] mt-0.5">
                       {pendingCount === 0
                         ? 'All pending requests cleared.'
-                        : `${pendingCount} booking request(s) require review.`}
+                        : `${pendingCount} booking request(s) awaiting decision.`}
                     </p>
                   </div>
                 </div>
-
                 <span
                   className={`w-7 h-7 rounded-full font-bold tabular-nums text-xs flex items-center justify-center shrink-0 ${
                     pendingCount > 0 ? 'bg-[#DBEAFE] text-[#2563EB]' : 'bg-white border border-[#E7E8F1] text-[#737995]'
@@ -1164,15 +1075,14 @@ export default function AdminDashboardPage() {
                     </svg>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-xs text-[#171B35]">Maintenance / Servicing</h4>
+                    <h4 className="font-semibold text-xs text-[#171B35]">Maintenance / Hold</h4>
                     <p className="text-[11px] text-[#737995] mt-0.5">
                       {maintenanceCount === 0
                         ? 'All resources are operational.'
-                        : `${maintenanceCount} resource(s) flagged for maintenance.`}
+                        : `${maintenanceCount} resource(s) flagged for servicing.`}
                     </p>
                   </div>
                 </div>
-
                 <span
                   className={`w-7 h-7 rounded-full font-bold tabular-nums text-xs flex items-center justify-center shrink-0 ${
                     maintenanceCount > 0 ? 'bg-[#F3E8FF] text-[#6338E8]' : 'bg-white border border-[#E7E8F1] text-[#737995]'
@@ -1185,445 +1095,9 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
-            <span>System guardrails active</span>
+            <span>Campus policies &amp; quotas</span>
             <Link href="/admin/settings" className="text-[#6338E8] font-bold hover:underline">
               Configure Rules &rarr;
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 3: Booking Status Breakdown + Top Booked Equipment (Image 3) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Booking Status Breakdown (Donut Chart + Status Matrix) */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4">
-          <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                  <polyline points="2 17 12 22 22 17" />
-                  <polyline points="2 12 12 17 22 12" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="font-extrabold text-[#171B35] text-base leading-tight">Booking Status Breakdown</h3>
-                <p className="text-xs text-[#737995] mt-0.5">Overview of approval throughput and reservation lifecycle</p>
-              </div>
-            </div>
-
-            <span className="px-2.5 py-1 bg-slate-100 text-[#171B35] font-black text-xs rounded-xl shrink-0">
-              {totalStatusRecords} Total Records
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center pt-2">
-            {/* SVG Donut Chart */}
-            <div className="flex items-center justify-center relative">
-              <svg className="w-44 h-44 -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#F1F5F9" strokeWidth="14" />
-                {totalStatusRecords > 0 && (() => {
-                  const circ = 2 * Math.PI * 38;
-                  const segments = [
-                    { count: approvedList.length, color: '#10B981' },
-                    { count: pendingList.length, color: '#F59E0B' },
-                    { count: completedCount, color: '#3B82F6' },
-                    { count: cancelledCount, color: '#94A3B8' },
-                    { count: rejectedCount, color: '#EF4444' },
-                  ];
-                  let offset = 0;
-                  return segments.map((seg, i) => {
-                    if (seg.count === 0) return null;
-                    const len = (seg.count / totalStatusRecords) * circ;
-                    const currOffset = -offset;
-                    offset += len;
-                    return (
-                      <circle
-                        key={i}
-                        cx="50"
-                        cy="50"
-                        r="38"
-                        fill="none"
-                        stroke={seg.color}
-                        strokeWidth="14"
-                        strokeDasharray={`${len} ${circ - len}`}
-                        strokeDashoffset={currOffset}
-                        className="transition-all duration-700"
-                      />
-                    );
-                  });
-                })()}
-              </svg>
-
-              {/* Center Metric Text */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-3xl font-black text-[#171B35]">{totalStatusRecords}</span>
-                <span className="text-[11px] font-bold text-[#737995]">Bookings</span>
-              </div>
-            </div>
-
-            {/* Status Breakdown List */}
-            <div className="space-y-2">
-              <div className="p-2.5 rounded-xl bg-[#DCFCE7]/40 border border-[#DCFCE7] flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-[#10B981] text-white flex items-center justify-center shrink-0">
-                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  </div>
-                  <span className="font-bold text-[#171B35]">Approved</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">{approvedList.length}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#DCFCE7] text-[#16A34A] font-black text-[10px]">
-                    {pct(approvedList.length)}%
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-[#FEF3C7]/40 border border-[#FEF3C7] flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-[#F59E0B] text-white flex items-center justify-center shrink-0">
-                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
-                  </div>
-                  <span className="font-bold text-[#171B35]">Pending Review</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">{pendingList.length}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#B45309] font-black text-[10px]">
-                    {pct(pendingList.length)}%
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
-                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  </div>
-                  <span className="font-bold text-[#171B35]">Completed</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">{completedCount}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] text-[#2563EB] font-black text-[10px]">
-                    {pct(completedCount)}%
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-[#94A3B8] text-white flex items-center justify-center shrink-0">
-                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                  </div>
-                  <span className="font-bold text-[#171B35]">Cancelled</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">{cancelledCount}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#737995] font-black text-[10px]">
-                    {pct(cancelledCount)}%
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-[#EF4444] text-white flex items-center justify-center shrink-0">
-                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                      <line x1="18" y1="6" x2="6" y2="18" />
-                      <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                  </div>
-                  <span className="font-bold text-[#171B35]">Rejected</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-[#171B35]">{rejectedCount}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#FEE2E2] text-[#EF4444] font-black text-[10px]">
-                    {pct(rejectedCount)}%
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Top Booked Equipment */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                    <path d="M4 22h16" />
-                    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-                    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-[#171B35] text-base leading-tight">Top Booked Equipment</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Most requested campus resources by cumulative reserved units</p>
-                </div>
-              </div>
-
-              <Link href="/admin/resources" className="text-xs font-bold text-[#6338E8] hover:underline flex items-center gap-1 shrink-0">
-                <span>View Catalogue</span>
-                <span>&rarr;</span>
-              </Link>
-            </div>
-
-            {/* Equipment Rank Rows */}
-            <div className="space-y-3 pt-2">
-              {topBookedEquipment.length === 0 ? (
-                <div className="py-10 px-4 text-center flex flex-col items-center justify-center">
-                  <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                    </svg>
-                  </div>
-                  <p className="text-xs font-semibold text-[#171B35]">No Equipment Bookings Yet</p>
-                  <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
-                    Most requested campus hardware will rank here automatically once students begin booking.
-                  </p>
-                </div>
-              ) : (
-                topBookedEquipment.map((item) => (
-                  <div key={item.rank} className="flex items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="w-5 h-5 rounded-md bg-[#EDE9FE] font-mono font-bold text-[11px] text-[#6338E8] flex items-center justify-center shrink-0">
-                        {item.rank}
-                      </span>
-
-                      <div className="w-10 h-8 rounded-lg bg-slate-100 border border-[#E7E8F1] p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        ) : (
-                          <svg className="w-4 h-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                          </svg>
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-[#171B35] truncate">{item.name}</span>
-                          <span className="text-[10px] text-[#737995] truncate">{item.category}</span>
-                        </div>
-
-                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1">
-                          <div
-                            className="h-full rounded-full bg-[#6338E8] transition-all duration-300"
-                            style={{ width: `${item.percent}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <span className="px-2.5 py-0.5 rounded-xl bg-[#EDE9FE]/70 text-[#6338E8] font-bold tabular-nums text-xs shrink-0 border border-[#DDD6FE]">
-                      {item.units} Units
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
-            <span>Ranked by cumulative checked-out hours</span>
-            <Link href="/admin/resources" className="text-[#6338E8] font-bold hover:underline">
-              Inventory Pool &rarr;
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 4: Pending Approvals Queue + Live Activity Audit */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Pending Approvals Queue */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-[#171B35] text-base leading-tight">Pending Approvals Queue</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Reservations awaiting supervisor authorization</p>
-                </div>
-              </div>
-
-              <Link href="/admin/bookings" className="text-xs font-bold text-[#6338E8] hover:underline flex items-center gap-1 shrink-0">
-                <span>View all ({pendingList.length})</span>
-                <span>&rarr;</span>
-              </Link>
-            </div>
-
-            {pendingList.length === 0 ? (
-              <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-2.5">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </div>
-                <p className="text-xs font-semibold text-[#171B35]">All Caught Up!</p>
-                <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
-                  No pending booking requests awaiting supervisor review.
-                </p>
-              </div>
-            ) : (
-              pendingList.slice(0, 2).map((pb) => (
-                <div key={pb.id} className="p-4 rounded-2xl border border-[#E7E8F1] bg-white space-y-3.5 mt-3 shadow-2xs">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={`/admin/bookings/${pb.id}`}
-                        className="px-2.5 py-0.5 rounded-lg bg-[#EFF6FF] text-[#2563EB] font-mono font-bold text-xs border border-[#BFDBFE] hover:underline"
-                      >
-                        {pb.bookingReference}
-                      </Link>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] font-semibold text-xs inline-flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
-                        <span>Pending</span>
-                      </span>
-                    </div>
-                    <span className="text-xs text-[#737995] font-semibold">{pb.category}</span>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                    <div className="min-w-0">
-                      <h4 className="font-extrabold text-[#171B35] text-sm leading-tight truncate">
-                        {pb.resourceName}
-                      </h4>
-                      <p className="text-xs text-[#737995] mt-0.5">
-                        {pb.userName} ({pb.userEmail}) &bull; {pb.date} ({pb.startTime} - {pb.endTime}) &bull; Qty: {pb.quantity}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleApprove(pb.id)}
-                        className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-                      >
-                        <span>Approve</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDecline(pb.id)}
-                        className="px-3.5 py-2 border border-[#FCA5A5] text-[#EF4444] hover:bg-rose-50 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <span>Decline</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E7E8F1] text-xs italic text-[#171B35]">
-                    &quot;{pb.purpose}&quot;
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
-            <span>{pendingList.length} reservation(s) awaiting authorization</span>
-            <Link href="/admin/bookings" className="text-[#6338E8] font-bold hover:underline">
-              Open Authorizations Queue &rarr;
-            </Link>
-          </div>
-        </div>
-
-        {/* Right: Live Activity Audit */}
-        <div className="bg-white p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-[#171B35] text-base leading-tight">Live Activity Audit</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Operational activity feed across facilities and reservation desk</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#16A34A] px-2.5 py-1 rounded-xl bg-[#DCFCE7] border border-[#BBF7D0] shrink-0">
-                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
-                <span>Real-time Log</span>
-              </div>
-            </div>
-
-            {bookings.length === 0 ? (
-              <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
-                <div className="w-11 h-11 rounded-2xl bg-[#F5F6FC] border border-[#E7E8F1] text-[#6338E8] flex items-center justify-center mb-2.5">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-                  </svg>
-                </div>
-                <p className="text-xs font-semibold text-[#171B35]">No Activity Logged Yet</p>
-                <p className="text-[11px] text-[#737995] mt-1 max-w-xs">
-                  Real-time approvals, rejections, and checkouts for your university will stream here.
-                </p>
-              </div>
-            ) : (
-              <div className="relative pl-6 pt-3 space-y-5 before:absolute before:left-2.5 before:top-5 before:bottom-3 before:w-0.5 before:bg-slate-200">
-                {bookings.slice(0, 4).map((ev) => (
-                  <div key={ev.id} className="relative">
-                    <div
-                      className={`absolute -left-6 top-0.5 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-xs ${
-                        ev.status === 'Approved'
-                          ? 'bg-[#10B981]'
-                          : ev.status === 'Rejected'
-                          ? 'bg-[#EF4444]'
-                          : 'bg-[#6338E8]'
-                      }`}
-                    >
-                      <span className="w-2 h-2 rounded-full bg-white" />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#171B35] font-bold text-[10px]">
-                            {ev.status}
-                          </span>
-                          <h4 className="font-bold text-xs text-[#171B35]">{ev.bookingReference}</h4>
-                        </div>
-                        <span className="text-[10px] text-[#737995] font-medium">{ev.date}</span>
-                      </div>
-                      <p className="text-[11px] text-[#737995]">
-                        {ev.userName} &bull; {ev.resourceName} ({ev.quantity} unit(s))
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#737995]">
-            <span>Activity logged across cluster</span>
-            <Link href="/admin/bookings" className="text-[#6338E8] font-bold hover:underline">
-              Audit Logs &rarr;
             </Link>
           </div>
         </div>
