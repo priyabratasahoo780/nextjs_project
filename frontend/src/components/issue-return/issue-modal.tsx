@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Booking } from '@/types/booking';
 import { issueReturnStore } from '@/store/issue-return-store';
+import { authStore } from '@/store/auth-store';
 import { IssueReturnIcon, CheckCircleIcon, AlertTriangleIcon } from '@/components/ui/icons';
 
 interface IssueModalProps {
@@ -17,7 +18,9 @@ export default function IssueModal({ booking, isOpen, onClose, onSuccess }: Issu
 
   const [issueDate, setIssueDate] = useState(todayStr);
   const [expectedReturnDate, setExpectedReturnDate] = useState(booking?.date || todayStr);
-  const [issuedBy, setIssuedBy] = useState('Admin (Sarah Jenkins)');
+  const [issuedBy, setIssuedBy] = useState(
+    () => authStore.getState().user?.name || 'Campus Administrator'
+  );
   const [issueNotes, setIssueNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -66,15 +69,15 @@ export default function IssueModal({ booking, isOpen, onClose, onSuccess }: Issu
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Modal Header */}
-        <div className="bg-slate-900 text-white p-6 flex items-start justify-between">
+        <div className="bg-gradient-to-r from-[#171A35] to-[#2B245B] text-white p-6 flex items-start justify-between">
           <div>
-            <div className="flex items-center gap-2 text-blue-400 text-xs font-bold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-[#C4B5FD] text-xs font-bold uppercase tracking-wider">
               <IssueReturnIcon size={16} />
               <span>Equipment Dispatch Desk</span>
             </div>
             <h2 className="text-xl font-bold mt-1 text-white">Issue Resource to Student</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Ref: <span className="font-mono text-blue-300 font-bold">{booking.bookingReference}</span>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Ref: <span className="font-mono text-[#C4B5FD] font-bold">{booking.bookingReference}</span>
             </p>
           </div>
           <button
@@ -190,10 +193,10 @@ export default function IssueModal({ booking, isOpen, onClose, onSuccess }: Issu
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-500/20 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] text-white rounded-xl font-semibold text-xs shadow-md shadow-[#6338E8]/25 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <CheckCircleIcon size={14} />
-              <span>Confirm & Issue Equipment</span>
+              <span>Confirm &amp; Issue Equipment</span>
             </button>
           </div>
         </form>

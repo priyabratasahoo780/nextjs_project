@@ -405,6 +405,41 @@ export const issueReturnStore = {
     saveToStorage();
     notify();
 
+    if (typeof window !== 'undefined') {
+      const token = getAuthToken();
+      if (token && !booking.id.startsWith('BK-')) {
+        fetch(`${API_URL}/issues`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            bookingId: booking.id,
+            issuedQuantity: booking.quantity,
+            expectedReturnDate: input.expectedReturnDate,
+            issueNotes: input.issueNotes?.trim() || undefined,
+          }),
+        })
+          .then(async (res) => {
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json?.data?._id) {
+              const serverRef = json.data.issueReference || issueRef;
+              currentState = {
+                ...currentState,
+                issues: currentState.issues.map((iss) =>
+                  iss.id === issueRef ? { ...iss, id: serverRef } : iss
+                ),
+              };
+              saveToStorage();
+              notify();
+            }
+          })
+          .catch(() => console.info('[ResourceHub] Issue creation sync deferred.'));
+      }
+    }
+
     return { success: true, issue: newIssue };
   },
 

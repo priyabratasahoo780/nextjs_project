@@ -13,6 +13,9 @@ export const createIssue = async (req: IAuthRequest, res: Response, next: NextFu
 
     const booking = await Booking.findById(bookingId);
     if (!booking) throw new ApiError(404, 'Booking not found.');
+    if ((booking.universityCode || '').toUpperCase() !== (req.user!.universityCode || '').toUpperCase()) {
+      throw new ApiError(403, 'Access denied: cannot issue bookings outside your university.');
+    }
     if (booking.status !== 'APPROVED') {
       throw new ApiError(400, 'Only approved bookings can be issued.');
     }
