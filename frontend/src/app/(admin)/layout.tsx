@@ -173,52 +173,47 @@ export default function AdminLayout({
         />
       )}
 
-      {/* Admin Sidebar (Matching Reference Image 2) */}
+      {/* Admin Light Frosted Lavender Sidebar */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-[#171A35] text-slate-300 flex flex-col shrink-0 border-r border-[#252A4E] shadow-[4px_0_30px_rgba(0,0,0,0.25)] select-none transition-transform duration-300 ease-in-out h-screen overflow-hidden ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-gradient-to-b from-white via-[#FAF9FF] to-[#EFEBFD] text-[#475569] flex flex-col shrink-0 border-r border-[#E7E5F8] shadow-[4px_0_24px_rgba(99,56,232,0.06)] select-none transition-transform duration-300 ease-in-out h-screen overflow-hidden ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-5 border-b border-[#252A4E] bg-[#141730] shrink-0 relative z-10">
-          <Link href="/admin/dashboard" className="flex items-center gap-3 min-w-0 group">
-            <div className="relative shrink-0">
-              <img
-                src="/ICON.png"
-                alt="ResourceHub"
-                className="h-9 w-9 rounded-xl object-contain shadow-md shadow-[#6338E8]/30 group-hover:scale-105 transition-transform duration-200"
-              />
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="font-extrabold text-white text-base block leading-tight tracking-tight">
-                Resource<span className="text-[#8B5CF6]">Hub</span>
-              </span>
-              <span className="text-[10px] text-[#A5B4FC] font-extrabold uppercase tracking-widest block truncate">
-                Admin Workspace
-              </span>
-            </div>
-          </Link>
-
-          {/* Close button inside mobile drawer */}
+        {/* Dynamic University Brand & Generated Crest Header */}
+        <div className="pt-5 pb-4 px-5 border-b border-[#EFEFF8] shrink-0 relative z-10 flex flex-col items-center text-center">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition cursor-pointer"
+            className="lg:hidden absolute top-3 right-3 p-1.5 text-slate-400 hover:text-[#171B35] rounded-xl hover:bg-[#EDE9FE]/50 transition cursor-pointer"
+            aria-label="Close Navigation Menu"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
+
+          <Link href="/admin/dashboard" className="flex flex-col items-center gap-2 min-w-0 w-full group">
+            <div className="w-14 h-14 rounded-2xl bg-white border border-[#E7E5F8] shadow-xs flex items-center justify-center overflow-hidden p-1.5 group-hover:scale-105 transition-transform duration-200">
+              <img
+                src="/images/campus-crest-logo.jpg"
+                alt={adminUniversityName}
+                className="w-full h-full object-contain mix-blend-multiply"
+              />
+            </div>
+            <div className="min-w-0 w-full px-1">
+              <span className="font-bold text-[#171B35] text-sm block leading-snug tracking-tight line-clamp-2">
+                {adminUniversityName}
+              </span>
+              <span className="text-[10px] text-[#6338E8] font-semibold uppercase tracking-widest block mt-0.5">
+                Admin Portal
+              </span>
+            </div>
+          </Link>
         </div>
 
         {/* Navigation Section */}
-        <div className="flex-1 px-3 py-4 overflow-y-auto space-y-1">
-          <div className="px-3 pb-2 text-[10px] font-black uppercase tracking-widest text-[#737995] flex items-center justify-between">
-            <span>Admin Console</span>
-            <span className="text-[9px] bg-[#222748] px-1.5 py-0.5 rounded text-slate-300 font-mono">v2.5</span>
-          </div>
-
+        <div className="flex-1 px-3.5 py-4 overflow-y-auto space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || (item.href !== '/admin/dashboard' && pathname.startsWith(item.href));
@@ -227,50 +222,56 @@ export default function AdminLayout({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 ${
+                className={`group relative flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-200 ${
                   isActive
-                    ? 'bg-[#6338E8] text-white shadow-md shadow-[#6338E8]/30'
-                    : 'text-slate-300 hover:text-white hover:bg-[#222748]'
+                    ? 'bg-gradient-to-r from-[#6338E8] to-[#7C4DFF] text-white shadow-md shadow-[#6338E8]/25'
+                    : 'text-[#475569] hover:text-[#6338E8] hover:bg-[#EDE9FE]/55'
                 }`}
               >
                 <Icon
                   size={17}
-                  className={`transition-transform duration-200 group-hover:scale-110 ${
-                    isActive ? 'text-white' : 'text-[#8B93B0] group-hover:text-[#A5B4FC]'
+                  className={`transition-transform duration-200 group-hover:scale-105 ${
+                    isActive ? 'text-white' : 'text-[#64748B] group-hover:text-[#6338E8]'
                   }`}
                 />
                 <span className="truncate tracking-wide">{item.label}</span>
-                {isActive && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-white shadow-sm shadow-white" />
-                )}
               </Link>
             );
           })}
         </div>
 
-        <div className="p-3 border-t border-[#252A4E] bg-[#141730] shrink-0 relative z-10">
-          <Link
-            href="/admin/profile"
-            className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#1E2345] hover:bg-[#252B55] border border-[#2B325F] hover:border-[#6338E8]/60 transition-all cursor-pointer group shadow-sm"
-            title="Click to view & edit Profile"
-          >
-            <div className="h-9 w-9 rounded-full bg-[#6338E8] text-white flex items-center justify-center text-xs font-black shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-              {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'A'}
-            </div>
-            <div className="text-xs min-w-0 flex-1">
-              <p className="text-white font-extrabold truncate leading-tight group-hover:text-[#A5B4FC] transition-colors">
-                {currentUser?.name || 'Administrator'}
-              </p>
-              <p className="text-[#8B93B0] text-[11px] truncate mt-0.5">
-                {currentUser?.email || ''}
-              </p>
-            </div>
-            <span className="text-slate-400 group-hover:text-white transition-all text-xs font-bold">
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+        {/* Bottom Promo Card + Dynamic University Copyright Footer */}
+        <div className="p-3.5 shrink-0 relative z-10 space-y-2.5">
+          <div className="bg-white/85 backdrop-blur-xs border border-[#E7E5F8] rounded-2xl p-4 text-center shadow-2xs space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#EDE9FE] to-[#DDD6FE] text-[#6338E8] flex items-center justify-center mx-auto shadow-xs">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-            </span>
-          </Link>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-[#171B35] leading-tight">
+                Book Smart, Plan Better!
+              </p>
+              <p className="text-[11px] text-[#737995] mt-0.5">
+                Your campus, your schedule.
+              </p>
+            </div>
+            <Link
+              href="/admin/settings"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#6338E8] to-[#7C4DFF] hover:from-[#5228D0] hover:to-[#6338E8] text-white text-[11px] font-semibold shadow-sm shadow-[#6338E8]/25 transition"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              <span>Need Help ?</span>
+            </Link>
+          </div>
+
+          <p className="text-[10px] font-medium text-[#737995] text-center truncate px-2">
+            &copy; {new Date().getFullYear()} {adminUniversityName}
+          </p>
         </div>
       </aside>
 

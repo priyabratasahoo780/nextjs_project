@@ -32,6 +32,7 @@ export default function AdminCalendarPage() {
   const [selectedCategory, setSelectedCategory] = useState<ResourceCategory | 'All'>('All');
   const [selectedResourceId, setSelectedResourceId] = useState<string>('All');
   const [selectedStatus, setSelectedStatus] = useState<BookingStatus | 'All'>('All');
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
 
   // Modal Inspection & inline quick feedback
   const [inspectBooking, setInspectBooking] = useState<Booking | null>(null);
@@ -135,6 +136,12 @@ export default function AdminCalendarPage() {
   });
   const firstDayOfWeek = new Date(activeYear, activeMonth, 1).getDay();
   const totalDaysInMonth = new Date(activeYear, activeMonth + 1, 0).getDate();
+  const prevMonthDaysCount = new Date(activeYear, activeMonth, 0).getDate();
+
+  const leadingPrevMonthDays = Array.from({ length: firstDayOfWeek }, (_, idx) => ({
+    dayNum: prevMonthDaysCount - firstDayOfWeek + 1 + idx,
+    key: `prev-${idx}`,
+  }));
 
   const daysInActiveMonth = Array.from({ length: totalDaysInMonth }, (_, i) => {
     const dayNum = i + 1;
@@ -147,6 +154,13 @@ export default function AdminCalendarPage() {
     );
     return { dayNum, dateStr, events: dayEvents, hasConflict };
   });
+
+  const totalRenderedCells = leadingPrevMonthDays.length + daysInActiveMonth.length;
+  const trailingNextDaysCount = (7 - (totalRenderedCells % 7)) % 7;
+  const trailingNextMonthDays = Array.from({ length: trailingNextDaysCount }, (_, idx) => ({
+    dayNum: idx + 1,
+    key: `next-${idx}`,
+  }));
 
   const getWeekDates = () => {
     const curr = new Date(`${selectedDate}T00:00:00`);
@@ -204,6 +218,16 @@ export default function AdminCalendarPage() {
     }
   };
 
+  const getDayDotColor = (events: Booking[], isSelected: boolean, hasConflict: boolean) => {
+    if (hasConflict) return 'bg-rose-500';
+    if (isSelected) return 'bg-[#6338E8]';
+    if (events.some((e) => e.status === 'Approved')) return 'bg-emerald-500';
+    if (events.some((e) => e.status === 'Pending')) return 'bg-amber-500';
+    if (events.some((e) => e.status === 'Completed')) return 'bg-blue-600';
+    if (events.some((e) => e.status === 'Rejected')) return 'bg-rose-500';
+    return 'bg-slate-400';
+  };
+
   if (!mounted) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -225,172 +249,249 @@ export default function AdminCalendarPage() {
         </div>
       )}
 
-      {/* Top Banner & View Switcher */}
-      <div className="bg-white/90 backdrop-blur-xs rounded-2xl border border-[#E7E8F1] p-5 sm:p-6 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#6338E8] bg-[#EDE9FE] px-2.5 py-0.5 rounded-full">
-            Schedule &amp; Conflict Matrix
+      {/* 1. Campus Reservation Hero Banner (with generated campus illustration) */}
+      <div className="relative overflow-hidden rounded-2xl border border-[#E5E2FA] bg-[#ECE8FE] shadow-2xs min-h-[124px] flex items-center">
+        <div
+          aria-hidden="true"
+          className="hidden sm:block absolute inset-y-0 right-0 w-[68%] bg-cover bg-right bg-no-repeat"
+          style={{ backgroundImage: "url('/images/calendar-campus-banner.jpg')" }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#ECE8FE] via-[#F1EEFF]/92 to-transparent"
+        />
+
+        <div className="relative z-10 px-6 py-6 sm:px-7 sm:py-7 max-w-xl">
+          <span className="inline-block text-[11px] font-semibold text-[#5B32E8] bg-[#DCD4FE]/85 px-3 py-0.5 rounded-full">
+            Schedule &bull; Book &bull; Manage
           </span>
-          <h1 className="text-2xl sm:text-[28px] font-bold text-[#171B35] tracking-tight mt-1.5">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-[#171B35] tracking-tight mt-2 leading-tight">
             Campus Reservation Calendar
           </h1>
-          <p className="text-xs sm:text-sm text-[#737995] mt-0.5">
-            Inspect month, week, and day equipment timelines, capacity conflicts, and approvals.
+          <p className="text-xs sm:text-sm text-[#5A607F] mt-1">
+            Check availability and book your preferred resources easily.
           </p>
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-start lg:self-center">
-          <div className="bg-[#F5F6FC] p-1 rounded-2xl border border-[#E7E8F1] flex items-center gap-1">
-            {(['month', 'week', 'day'] as const).map((view) => (
+      {/* 2. View Switcher Pills & Month Stepper Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(['month', 'week', 'day'] as const).map((view) => {
+            const active = calendarView === view;
+            return (
               <button
                 key={view}
                 type="button"
                 onClick={() => setCalendarView(view)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition cursor-pointer ${
-                  calendarView === view
-                    ? 'bg-[#6338E8] text-white shadow-sm shadow-[#6338E8]/25'
-                    : 'text-[#737995] hover:text-[#171B35]'
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold capitalize transition cursor-pointer ${
+                  active
+                    ? 'bg-[#6338E8] text-white shadow-md shadow-[#6338E8]/25'
+                    : 'bg-white text-[#171B35] border border-[#E7E8F1] hover:border-[#6338E8]/40 hover:bg-[#FAFBFD]'
                 }`}
               >
-                {view} View
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>{view} View</span>
               </button>
-            ))}
-          </div>
+            );
+          })}
 
           <Link
             href="/admin/bookings"
-            className="px-3.5 py-2 bg-white hover:bg-[#F5F6FC] border border-[#E7E8F1] hover:border-[#6338E8]/40 rounded-xl text-xs font-semibold text-[#171B35] transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-[#FAFBFD] border border-[#E7E8F1] hover:border-[#6338E8]/40 text-xs font-semibold text-[#171B35] transition"
           >
-            Bookings Queue &rarr;
+            <svg className="w-3.5 h-3.5 text-[#5A607F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <line x1="8" y1="6" x2="21" y2="6" />
+              <line x1="8" y1="12" x2="21" y2="12" />
+              <line x1="8" y1="18" x2="21" y2="18" />
+              <line x1="3" y1="6" x2="3.01" y2="6" />
+              <line x1="3" y1="12" x2="3.01" y2="12" />
+              <line x1="3" y1="18" x2="3.01" y2="18" />
+            </svg>
+            <span>Bookings Queue &rarr;</span>
           </Link>
         </div>
-      </div>
 
-      {/* Navigation + Legend + Filters Card */}
-      <div className="bg-white p-5 rounded-3xl border border-[#E7E8F1] shadow-2xs space-y-4">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Right: Month Pill Selector + Today + < > Arrows */}
+        <div className="flex items-center gap-2 relative">
+          <button
+            type="button"
+            onClick={handleToday}
+            className={`px-3 py-2 rounded-full text-xs font-semibold border transition cursor-pointer ${
+              selectedDate === todayIso
+                ? 'bg-[#EDE9FE] text-[#6338E8] border-[#DDD6FE]'
+                : 'bg-white text-[#5A607F] border-[#E7E8F1] hover:border-[#6338E8]/40 hover:text-[#171B35]'
+            }`}
+          >
+            Today
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMonthPickerOpen((prev) => !prev)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#E7E8F1] hover:border-[#6338E8]/40 text-xs font-semibold text-[#171B35] shadow-2xs transition cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span>{activeMonthLabel}</span>
+            <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          {monthPickerOpen && (
+            <div className="absolute right-0 top-11 z-30 bg-white border border-[#E7E8F1] rounded-2xl shadow-xl p-3 flex items-center gap-2">
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setSelectedDate(e.target.value);
+                    setMonthPickerOpen(false);
+                  }
+                }}
+                className="px-3 py-1.5 border border-[#E7E8F1] rounded-xl text-xs font-semibold text-[#171B35] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20"
+              />
+            </div>
+          )}
+
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => shiftDate(-1)}
-              className="px-3 py-2 border border-[#E7E8F1] hover:border-[#6338E8]/40 hover:bg-[#F5F6FC] rounded-xl text-xs font-semibold text-[#171B35] transition cursor-pointer"
+              aria-label="Previous period"
+              className="w-8 h-8 rounded-full bg-white border border-[#E7E8F1] hover:border-[#6338E8]/40 hover:bg-[#FAFBFD] text-[#5A607F] flex items-center justify-center transition cursor-pointer"
             >
-              &larr; Prev
-            </button>
-            <button
-              type="button"
-              onClick={handleToday}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                selectedDate === todayIso
-                  ? 'bg-[#EDE9FE] text-[#6338E8] border border-[#DDD6FE]'
-                  : 'bg-[#F5F6FC] hover:bg-[#EDE9FE]/60 text-[#171B35] border border-[#E7E8F1]'
-              }`}
-            >
-              Today
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
             </button>
             <button
               type="button"
               onClick={() => shiftDate(1)}
-              className="px-3 py-2 border border-[#E7E8F1] hover:border-[#6338E8]/40 hover:bg-[#F5F6FC] rounded-xl text-xs font-semibold text-[#171B35] transition cursor-pointer"
+              aria-label="Next period"
+              className="w-8 h-8 rounded-full bg-white border border-[#E7E8F1] hover:border-[#6338E8]/40 hover:bg-[#FAFBFD] text-[#5A607F] flex items-center justify-center transition cursor-pointer"
             >
-              Next &rarr;
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
             </button>
+          </div>
+        </div>
+      </div>
 
-            <div className="ml-0 sm:ml-1">
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-                className="px-3.5 py-2 border border-[#E7E8F1] rounded-xl text-xs font-mono font-semibold text-[#171B35] bg-[#F5F6FC]/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
-              />
+      {/* 3. Filter Strip Card */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E7E8F1] shadow-2xs">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end text-xs">
+          <div className="md:col-span-3">
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A607F] mb-1.5">
+              <svg className="w-3.5 h-3.5 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              <span>Filter Category</span>
+            </label>
+            <div className="relative">
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value as ResourceCategory | 'All')}
+                className="w-full pl-3.5 pr-9 py-2.5 border border-[#E7E8F1] rounded-xl font-semibold text-[#171B35] bg-[#FAFBFD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] appearance-none cursor-pointer"
+              >
+                <option value="All">All Categories</option>
+                {categoryOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <svg className="w-3.5 h-3.5 text-[#737995] absolute right-3 top-3 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
             </div>
           </div>
 
-          {/* Status Color Legend */}
-          <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#5A607F]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Approved
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Pending
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Completed
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Rejected
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-slate-400" /> Cancelled
-            </span>
-          </div>
-        </div>
-
-        {/* Category, Resource, and Status Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3.5 border-t border-slate-100 text-xs">
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#737995] mb-1.5">
-              Filter Category
+          <div className="md:col-span-3">
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A607F] mb-1.5">
+              <svg className="w-3.5 h-3.5 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+              <span>Filter Resource</span>
             </label>
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value as ResourceCategory | 'All')}
-              className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-semibold text-[#171B35] bg-[#F5F6FC]/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
-            >
-              <option value="All">All Categories</option>
-              {categoryOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                value={selectedResourceId}
+                onChange={(e) => setSelectedResourceId(e.target.value)}
+                className="w-full pl-3.5 pr-9 py-2.5 border border-[#E7E8F1] rounded-xl font-semibold text-[#171B35] bg-[#FAFBFD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] appearance-none cursor-pointer"
+              >
+                <option value="All">All Resources</option>
+                {resources.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              <svg className="w-3.5 h-3.5 text-[#737995] absolute right-3 top-3 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
           </div>
 
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#737995] mb-1.5">
-              Filter Individual Resource
-            </label>
-            <select
-              value={selectedResourceId}
-              onChange={(e) => setSelectedResourceId(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-semibold text-[#171B35] bg-[#F5F6FC]/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
-            >
-              <option value="All">All Resources</option>
-              {resources.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
+          <div className="md:col-span-4">
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-[#737995]">
-                Filter Booking Status
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A607F]">
+                <svg className="w-3.5 h-3.5 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                </svg>
+                <span>Filter Status</span>
               </label>
               {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="text-[10px] font-semibold text-[#6338E8] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#6338E8] hover:underline cursor-pointer"
                 >
-                  Clear filters
+                  Reset Filters
                 </button>
               )}
             </div>
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value as BookingStatus | 'All')}
-              className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-semibold text-[#171B35] bg-[#F5F6FC]/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+            <div className="relative">
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value as BookingStatus | 'All')}
+                className="w-full pl-3.5 pr-9 py-2.5 border border-[#E7E8F1] rounded-xl font-semibold text-[#171B35] bg-[#FAFBFD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] appearance-none cursor-pointer"
+              >
+                <option value="All">All Statuses</option>
+                {BOOKING_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <svg className="w-3.5 h-3.5 text-[#737995] absolute right-3 top-3 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+
+          <div className="md:col-span-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                fetchBookingsFromApi();
+                showToast(hasActiveFilters ? 'Calendar filters updated.' : 'Showing all campus bookings.');
+              }}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#6338E8] to-[#7C4DFF] hover:from-[#5228D0] hover:to-[#6338E8] text-white text-xs font-semibold shadow-sm shadow-[#6338E8]/25 transition cursor-pointer"
             >
-              <option value="All">All Statuses</option>
-              {BOOKING_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+              </svg>
+              <span>Apply Filters</span>
+            </button>
           </div>
         </div>
       </div>
@@ -398,24 +499,53 @@ export default function AdminCalendarPage() {
       {/* VIEW 1: MONTH VIEW */}
       {calendarView === 'month' && (
         <div className="space-y-5">
-          <div className="bg-white rounded-3xl border border-[#E7E8F1] shadow-2xs p-5 sm:p-6 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-base sm:text-lg font-bold text-[#171B35]">{activeMonthLabel}</h2>
-                {monthConflictCount > 0 && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold tabular-nums">
-                    {monthConflictCount} conflict day(s)
-                  </span>
-                )}
+          <div className="bg-white rounded-3xl border border-[#E7E8F1] shadow-2xs p-5 sm:p-6 space-y-4">
+            {/* Calendar Header + Inline Status Legend */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-bold text-[#171B35] leading-tight">{activeMonthLabel}</h2>
+                    {monthConflictCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-semibold tabular-nums">
+                        {monthConflictCount} conflict day(s)
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#737995] mt-0.5">
+                    Select a date to view available bookings &bull; {monthBookingsCount} total this month
+                  </p>
+                </div>
               </div>
-              <span className="text-xs font-semibold text-[#737995] tabular-nums">
-                {monthBookingsCount} booking(s) this month
-              </span>
+
+              {/* Status Color Legend */}
+              <div className="flex flex-wrap items-center gap-3.5 text-xs font-medium text-[#5A607F]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" /> Approved
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" /> Pending
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-blue-600" /> Completed
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-rose-500" /> Rejected
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-slate-400" /> Cancelled
+                </span>
+              </div>
             </div>
 
             <div className="overflow-x-auto pb-1">
               <div className="min-w-[680px]">
-                <div className="grid grid-cols-7 gap-2 text-center font-bold text-[11px] text-[#737995] uppercase tracking-wider mb-2">
+                <div className="grid grid-cols-7 gap-2 text-center font-semibold text-[11px] text-[#737995] uppercase tracking-wider mb-2.5">
                   <span>Sun</span>
                   <span>Mon</span>
                   <span>Tue</span>
@@ -426,34 +556,39 @@ export default function AdminCalendarPage() {
                 </div>
 
                 <div className="grid grid-cols-7 gap-2">
-                  {Array.from({ length: firstDayOfWeek }).map((_, emptyIdx) => (
+                  {/* Leading previous month muted cells */}
+                  {leadingPrevMonthDays.map((prevDay) => (
                     <div
-                      key={`empty-${emptyIdx}`}
-                      className="min-h-28 p-2 rounded-2xl bg-[#F5F6FC]/50 border border-dashed border-[#E7E8F1]"
-                    />
+                      key={prevDay.key}
+                      className="min-h-24 p-3 rounded-2xl bg-[#F8F9FD] border border-[#EFF0F7] text-xs font-medium text-[#94A3B8]"
+                    >
+                      {prevDay.dayNum}
+                    </div>
                   ))}
 
+                  {/* Current month active day cells */}
                   {daysInActiveMonth.map((d) => {
                     const isSelected = selectedDate === d.dateStr;
                     const isToday = todayIso === d.dateStr;
+                    const dotColor = getDayDotColor(d.events, isSelected, d.hasConflict);
 
                     return (
                       <div
                         key={d.dateStr}
                         onClick={() => setSelectedDate(d.dateStr)}
-                        className={`min-h-28 p-2.5 rounded-2xl border text-left flex flex-col justify-between transition cursor-pointer ${
+                        className={`min-h-24 p-3 rounded-2xl border text-left flex flex-col justify-between transition cursor-pointer ${
                           d.hasConflict
                             ? 'border-rose-300 bg-rose-50/35 ring-1 ring-rose-300/40'
                             : isSelected
-                            ? 'border-[#6338E8] bg-[#EDE9FE]/35 ring-2 ring-[#6338E8]/15'
-                            : 'border-[#E7E8F1] hover:border-[#6338E8]/40 bg-white'
+                            ? 'border-[#A78BFA] bg-[#F5F3FF] ring-1 ring-[#6338E8]/20 shadow-xs'
+                            : 'border-[#EFF0F7] hover:border-[#6338E8]/35 bg-white'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span
-                            className={`text-xs font-mono font-bold w-6 h-6 rounded-lg flex items-center justify-center ${
+                            className={`text-xs font-semibold tabular-nums w-6 h-6 rounded-full flex items-center justify-center ${
                               isSelected
-                                ? 'bg-[#6338E8] text-white'
+                                ? 'bg-[#6338E8] text-white shadow-xs'
                                 : isToday
                                 ? 'bg-[#EDE9FE] text-[#6338E8]'
                                 : 'text-[#171B35]'
@@ -461,40 +596,36 @@ export default function AdminCalendarPage() {
                           >
                             {d.dayNum}
                           </span>
-                          <div className="flex items-center gap-1">
-                            {d.hasConflict && (
-                              <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold uppercase">
-                                Conflict
-                              </span>
-                            )}
-                            {d.events.length > 0 && (
-                              <span className="text-[10px] font-semibold text-[#737995] tabular-nums">
-                                {d.events.length}
-                              </span>
-                            )}
-                          </div>
+                          {d.hasConflict && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold uppercase">
+                              Conflict
+                            </span>
+                          )}
                         </div>
 
-                        <div className="space-y-1 mt-1.5 overflow-y-auto max-h-20">
-                          {d.events.map((ev) => (
-                            <button
-                              key={ev.id}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setInspectBooking(ev);
-                              }}
-                              className={`w-full text-left px-1.5 py-1 rounded-lg border text-[10px] truncate block transition cursor-pointer ${getEventBadgeClass(
-                                ev.status
-                              )}`}
-                            >
-                              {ev.startTime} &middot; {ev.resourceName}
-                            </button>
-                          ))}
-                        </div>
+                        {d.events.length > 0 && (
+                          <div className="mt-2 space-y-1">
+                            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#171B35] tabular-nums">
+                              <span className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`} />
+                              <span>
+                                {d.events.length} {d.events.length === 1 ? 'Booking' : 'Bookings'}
+                              </span>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
+
+                  {/* Trailing next month muted cells */}
+                  {trailingNextMonthDays.map((nextDay) => (
+                    <div
+                      key={nextDay.key}
+                      className="min-h-24 p-3 rounded-2xl bg-[#F8F9FD] border border-[#EFF0F7] text-xs font-medium text-[#94A3B8]"
+                    >
+                      {nextDay.dayNum}
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -804,6 +935,17 @@ export default function AdminCalendarPage() {
           </div>
         </div>
       )}
+      {/* Floating Quick Booking Action Button */}
+      <Link
+        href="/admin/bookings"
+        title="Manage & Create Bookings"
+        className="fixed bottom-6 right-6 z-30 w-12 h-12 rounded-full bg-gradient-to-br from-[#7C4DFF] to-[#5B32E8] hover:from-[#6338E8] hover:to-[#4C24D0] text-white shadow-lg shadow-[#6338E8]/35 flex items-center justify-center transition hover:scale-105"
+      >
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 13v4m-2-2h4" />
+        </svg>
+      </Link>
     </div>
   );
 }
