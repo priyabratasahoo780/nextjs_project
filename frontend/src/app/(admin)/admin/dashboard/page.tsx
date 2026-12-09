@@ -295,13 +295,17 @@ export default function AdminDashboardPage() {
 
   const kpiCards = [
     {
-      label: 'TOTAL RESOURCES',
+      label: 'Total Resources',
       value: totalResourcesCount,
-      sub: `${totalUnitsTracked} units in campus fleet`,
+      sub: `${totalUnitsTracked} units tracked`,
       href: '/admin/resources',
-      accent: 'text-[#6338E8]',
+      valueClass: 'text-[#171B35]',
+      subClass: 'text-emerald-600',
       iconBg: 'bg-[#EDE9FE] text-[#6338E8]',
       borderHover: 'hover:border-[#6338E8]/40',
+      sparkStroke: '#6338E8',
+      sparkId: 'sparkPurple',
+      sparkPath: 'M0 24 C 14 22, 22 14, 34 16 C 46 18, 54 6, 72 4',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
           <polygon points="12 2 2 7 12 12 22 7 12 2" />
@@ -311,13 +315,17 @@ export default function AdminDashboardPage() {
       ),
     },
     {
-      label: 'AVAILABLE UNITS',
+      label: 'Available Units',
       value: availableUnits,
-      sub: `${fleetReadyPct}% ready for checkout`,
+      sub: `${fleetReadyPct}% ready`,
       href: '/admin/inventory',
-      accent: 'text-emerald-600',
-      iconBg: 'bg-emerald-50 text-emerald-600',
+      valueClass: 'text-[#171B35]',
+      subClass: 'text-emerald-600',
+      iconBg: 'bg-[#ECFDF5] text-emerald-600',
       borderHover: 'hover:border-emerald-300',
+      sparkStroke: '#10B981',
+      sparkId: 'sparkEmerald',
+      sparkPath: 'M0 24 C 16 20, 26 22, 38 14 C 50 7, 60 12, 72 3',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
           <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
@@ -326,93 +334,136 @@ export default function AdminDashboardPage() {
       ),
     },
     {
-      label: 'PENDING APPROVALS',
+      label: 'Pending Approvals',
       value: pendingCount,
-      sub: pendingCount > 0 ? 'Requires admin review' : 'All requests cleared',
+      sub: pendingCount > 0 ? 'Needs review' : 'Queue clear',
       href: '/admin/bookings',
-      accent: pendingCount > 0 ? 'text-amber-600' : 'text-[#171B35]',
-      iconBg: pendingCount > 0 ? 'bg-amber-50 text-amber-600' : 'bg-[#F5F6FC] text-[#6338E8]',
+      valueClass: 'text-amber-600',
+      subClass: 'text-amber-600',
+      iconBg: 'bg-[#FEF3C7] text-amber-600',
       borderHover: 'hover:border-amber-300',
+      sparkStroke: '#F59E0B',
+      sparkId: 'sparkAmber',
+      sparkPath: 'M0 24 C 16 23, 28 19, 40 13 C 52 8, 60 10, 72 4',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-          <line x1="16" y1="2" x2="16" y2="6" />
-          <line x1="8" y1="2" x2="8" y2="6" />
-          <line x1="3" y1="10" x2="21" y2="10" />
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
         </svg>
       ),
     },
     {
-      label: 'ACTIVE & OVERDUE',
+      label: 'Active & Overdue',
       value: approvedCount,
-      sub: overdueCount > 0 ? `${overdueCount} overdue loan(s)` : 'All loans on schedule',
+      sub: overdueCount > 0 ? `${overdueCount} overdue` : 'On schedule',
       href: overdueCount > 0 ? '/admin/issue-return/overdue' : '/admin/issue-return',
-      accent: overdueCount > 0 ? 'text-rose-600' : 'text-blue-600',
-      iconBg: overdueCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600',
+      valueClass: overdueCount > 0 ? 'text-rose-600' : 'text-[#171B35]',
+      subClass: overdueCount > 0 ? 'text-rose-600' : 'text-emerald-600',
+      iconBg: overdueCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-[#EFF6FF] text-blue-600',
       borderHover: overdueCount > 0 ? 'hover:border-rose-300' : 'hover:border-blue-300',
+      sparkStroke: overdueCount > 0 ? '#EF4444' : '#3B82F6',
+      sparkId: 'sparkBlue',
+      sparkPath: 'M0 23 C 15 21, 25 14, 38 17 C 50 19, 60 11, 72 4',
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
         </svg>
       ),
     },
   ];
 
+  // Smooth SVG path for Booking Activity Trends Utilization curve (0..100 coordinates)
+  const utilCurvePath = (() => {
+    const pts = trendData.points.map((pt, i) => ({
+      x: ((i + 0.5) / Math.max(trendData.points.length, 1)) * 100,
+      y: Math.min(92, Math.max(6, 100 - pt.util)),
+    }));
+    if (pts.length === 0) return '';
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i === 0 ? i : i - 1];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2] || p2;
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    }
+    return d;
+  })();
+
+  const utilAreaPath = utilCurvePath && trendData.points.length > 0
+    ? `${utilCurvePath} L ${((trendData.points.length - 0.5) / trendData.points.length) * 100} 100 L ${(0.5 / trendData.points.length) * 100} 100 Z`
+    : '';
+
   return (
     <div className="space-y-6 pb-12">
-      {/* Top Banner & Header */}
-      <div className="bg-white/90 backdrop-blur-xs rounded-2xl border border-[#E7E8F1] p-5 sm:p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+      {/* 1. Campus Hero Banner (Matching Reference Admin Command Dashboard) */}
+      <div className="relative overflow-hidden rounded-2xl border border-[#E5E2FA] bg-[#ECE8FE] shadow-2xs">
+        <div
+          aria-hidden="true"
+          className="hidden md:block absolute inset-y-0 right-0 w-[62%] bg-cover bg-right bg-no-repeat"
+          style={{ backgroundImage: "url('/images/calendar-campus-banner.jpg')" }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#ECE8FE] via-[#EFEBFD]/94 to-transparent"
+        />
+
+        <div className="relative z-10 p-6 sm:p-7 max-w-2xl space-y-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[#6338E8] bg-[#EDE9FE] px-2.5 py-0.5 rounded-full">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5B32E8] bg-[#DCD4FE]/90 px-3 py-1 rounded-full">
               Institutional Admin Portal
             </span>
-            <span className="text-xs font-medium text-[#737995] capitalize">
-              &bull; {currentUser?.universityName || 'Registered Institution'}
-            </span>
           </div>
-          <h1 className="text-2xl sm:text-[28px] font-bold text-[#171B35] tracking-tight mt-1.5">
-            Admin Command Dashboard
-          </h1>
-          <p className="text-xs sm:text-sm text-[#737995] mt-0.5">
-            Fleet inventory telemetry, queue authorization, and campus resource circulation.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto shrink-0">
-          <Link
-            href="/admin/resources/add"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#6338E8] hover:bg-[#5228D0] text-white rounded-xl text-xs font-semibold shadow-sm shadow-[#6338E8]/25 transition cursor-pointer"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            <span>Add New Resource</span>
-          </Link>
+          <div>
+            <h1 className="text-2xl sm:text-[30px] font-bold text-[#171B35] tracking-tight leading-tight">
+              Admin Command Dashboard
+            </h1>
+            <p className="text-xs sm:text-sm text-[#5A607F] mt-1">
+              Fleet inventory telemetry, queue authorization, and campus resource circulation.
+            </p>
+          </div>
 
-          <Link
-            href="/admin/bookings"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-[#E7E8F1] hover:border-[#6338E8]/40 hover:bg-[#F5F6FC] text-[#171B35] rounded-xl text-xs font-semibold transition shadow-2xs"
-          >
-            <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            <span>Manage Bookings</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <Link
+              href="/admin/resources/add"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-[#6338E8] to-[#7C4DFF] hover:from-[#5228D0] hover:to-[#6338E8] text-white rounded-xl text-xs font-semibold shadow-sm shadow-[#6338E8]/25 transition cursor-pointer"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>Add New Resource</span>
+            </Link>
 
-          <Link
-            href="/admin/issue-return"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-[#F5F6FC] border border-[#E7E8F1] hover:border-[#6338E8]/40 text-[#171B35] rounded-xl text-xs font-semibold transition"
-          >
-            <svg className="w-3.5 h-3.5 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-            </svg>
-            <span>Issue &amp; Return</span>
-          </Link>
+            <Link
+              href="/admin/bookings"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-white/95 hover:bg-white border border-[#E5E2FA] hover:border-[#6338E8]/40 text-[#171B35] rounded-xl text-xs font-semibold transition shadow-2xs"
+            >
+              <svg className="w-3.5 h-3.5 text-[#5A607F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+              <span>Manage Bookings</span>
+            </Link>
+
+            <Link
+              href="/admin/issue-return"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-white/95 hover:bg-white border border-[#E5E2FA] hover:border-[#6338E8]/40 text-[#171B35] rounded-xl text-xs font-semibold transition shadow-2xs"
+            >
+              <svg className="w-3.5 h-3.5 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+              </svg>
+              <span>Issue &amp; Return</span>
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -492,56 +543,86 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* 4 High-Signal KPI Cards */}
+      {/* 2. 4 Sparkline KPI Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiCards.map((kpi) => (
           <Link
             key={kpi.label}
             href={kpi.href}
-            className={`group bg-white p-5 rounded-2xl border border-[#E7E8F1] ${kpi.borderHover} shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all`}
+            className={`group relative overflow-hidden bg-white p-5 rounded-2xl border border-[#E7E8F1] ${kpi.borderHover} shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex flex-col justify-between min-h-[122px]`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className={`text-[11px] font-bold uppercase tracking-wider ${kpi.accent}`}>
-                {kpi.label}
-              </span>
-              <div className={`w-8 h-8 rounded-xl ${kpi.iconBg} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}>
+            <div className="flex items-center gap-2.5 relative z-10">
+              <div className={`w-8 h-8 rounded-full ${kpi.iconBg} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}>
                 {kpi.icon}
               </div>
+              <span className="text-xs font-semibold text-[#5A607F] truncate">
+                {kpi.label}
+              </span>
             </div>
-            <p className={`text-3xl font-bold tabular-nums mt-2 ${kpi.accent}`}>{kpi.value}</p>
-            <p className="text-xs text-[#737995] mt-1 truncate">{kpi.sub}</p>
+
+            <div className="mt-2.5 relative z-10 pr-16">
+              <p className={`text-2xl sm:text-[26px] font-bold tabular-nums leading-tight ${kpi.valueClass}`}>
+                {kpi.value}
+              </p>
+              <p className={`text-[11px] font-semibold mt-1 flex items-center gap-1 ${kpi.subClass}`}>
+                <span>&uarr;</span>
+                <span className="truncate">{kpi.sub}</span>
+              </p>
+            </div>
+
+            {/* Subtle Bottom-Right Mini Sparkline Wave */}
+            <svg
+              className="w-20 h-9 absolute right-2 bottom-2 pointer-events-none opacity-85"
+              viewBox="0 0 74 28"
+              fill="none"
+            >
+              <defs>
+                <linearGradient id={kpi.sparkId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={kpi.sparkStroke} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={kpi.sparkStroke} stopOpacity="0.0" />
+                </linearGradient>
+              </defs>
+              <path d={`${kpi.sparkPath} L 72 28 L 0 28 Z`} fill={`url(#${kpi.sparkId})`} />
+              <path
+                d={kpi.sparkPath}
+                stroke={kpi.sparkStroke}
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
           </Link>
         ))}
       </div>
 
-      {/* Row 1: Dual Charts (Booking Activity Trends + Category Fleet Distribution) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Row 1: Booking Activity Trends (7 cols) + Category Fleet Distribution (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left: Booking Activity Trends Dual-Axis Chart */}
-        <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-7 bg-white p-5 sm:p-6 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between space-y-4">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <line x1="18" y1="20" x2="18" y2="10" />
-                    <line x1="12" y1="20" x2="12" y2="4" />
-                    <line x1="6" y1="20" x2="6" y2="14" />
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
                   </svg>
                 </div>
                 <div>
-                  <h3 className="font-bold text-[#171B35] text-base leading-tight">Booking Activity Trends</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Reservation velocity &amp; slot utilization</p>
+                  <h2 className="font-bold text-[#171B35] text-base leading-tight">Booking Activity Trends</h2>
+                  <p className="text-xs text-[#737995] mt-0.5">Recent booking activity and utilization</p>
                 </div>
               </div>
 
               {/* Daily / Weekly / Monthly Switcher */}
-              <div className="bg-[#F5F6FC] p-1 rounded-xl flex items-center gap-1 self-start sm:self-auto shrink-0 border border-[#E7E8F1]">
+              <div className="bg-[#F5F6FC] p-1 rounded-full flex items-center gap-1 self-start sm:self-auto shrink-0 border border-[#E7E8F1]">
                 {(['daily', 'weekly', 'monthly'] as const).map((tf) => (
                   <button
                     key={tf}
                     type="button"
                     onClick={() => setTrendTimeframe(tf)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
+                    className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition cursor-pointer ${
                       trendTimeframe === tf
                         ? 'bg-[#6338E8] text-white shadow-2xs'
                         : 'text-[#737995] hover:text-[#171B35]'
@@ -649,27 +730,30 @@ export default function AdminDashboardPage() {
                         })}
                       </div>
 
-                      {/* Utilization Polyline SVG (ViewBox 0..100 so lines scale crisply without oval dots) */}
+                      {/* Smooth Utilization Curve SVG + Lavender Area Fill */}
                       <svg
                         viewBox="0 0 100 100"
                         preserveAspectRatio="none"
                         className="absolute inset-0 w-full h-full pointer-events-none z-20"
                       >
-                        <polyline
-                          fill="none"
-                          stroke="#8B5CF6"
-                          strokeWidth="1.8"
-                          vectorEffect="non-scaling-stroke"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          points={trendData.points
-                            .map((pt, i) => {
-                              const x = ((i + 0.5) / trendData.points.length) * 100;
-                              const y = Math.min(96, Math.max(4, 100 - pt.util));
-                              return `${x},${y}`;
-                            })
-                            .join(' ')}
-                        />
+                        <defs>
+                          <linearGradient id="utilAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.16" />
+                            <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.0" />
+                          </linearGradient>
+                        </defs>
+                        {utilAreaPath && <path d={utilAreaPath} fill="url(#utilAreaGrad)" />}
+                        {utilCurvePath && (
+                          <path
+                            d={utilCurvePath}
+                            fill="none"
+                            stroke="#6338E8"
+                            strokeWidth="2"
+                            vectorEffect="non-scaling-stroke"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        )}
                       </svg>
 
                       {/* Crisp HTML Circular Nodes (never stretch with aspect ratio) */}
@@ -769,55 +853,54 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Right: Category Fleet Distribution */}
-        <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-5 bg-white p-5 sm:p-6 rounded-2xl border border-[#E7E8F1] shadow-2xs flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                    <line x1="12" y1="22.08" x2="12" y2="12" />
+                    <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+                    <path d="M22 12A10 10 0 0 0 12 2v10z" />
                   </svg>
                 </div>
                 <div>
-                  <h3 className="font-bold text-[#171B35] text-base leading-tight">Category Fleet Distribution</h3>
-                  <p className="text-xs text-[#737995] mt-0.5">Capacity &amp; utilization across equipment tiers</p>
+                  <h2 className="font-bold text-[#171B35] text-base leading-tight">Category Fleet Distribution</h2>
+                  <p className="text-xs text-[#737995] mt-0.5">Capacity &amp; utilization across equipment types</p>
                 </div>
               </div>
 
-              <span className="px-2.5 py-1 bg-[#EFF6FF] text-[#2563EB] font-semibold text-xs rounded-xl border border-[#BFDBFE] shrink-0 tabular-nums">
+              <span className="px-2.5 py-1 bg-[#EDE9FE] text-[#6338E8] font-semibold text-[11px] rounded-full shrink-0 tabular-nums">
                 {activeCategoryTiersCount}/{fleetCategories.length} Populated
               </span>
             </div>
 
             {/* Category Rows */}
-            <div className="space-y-3.5 pt-3.5">
+            <div className="space-y-4 pt-4">
               {fleetCategories.map((cat) => (
                 <Link
                   key={cat.name}
                   href={`/admin/resources?category=${encodeURIComponent(cat.name)}`}
-                  className="block space-y-1.5 text-xs group rounded-xl p-1 -mx-1 hover:bg-[#F5F6FC]/70 transition"
+                  className="block space-y-2 text-xs group rounded-xl p-1 -mx-1 hover:bg-[#F5F6FC]/70 transition"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 font-semibold text-[#171B35] group-hover:text-[#6338E8] transition">
-                      <div className="w-7 h-7 rounded-lg bg-[#F5F6FC] border border-[#E7E8F1] flex items-center justify-center shrink-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 font-semibold text-[#171B35] group-hover:text-[#6338E8] transition min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shrink-0">
                         {cat.icon}
                       </div>
-                      <span>{cat.name}</span>
+                      <span className="truncate">{cat.name}</span>
                     </div>
 
-                    <div className="flex items-center gap-2.5 tabular-nums">
+                    <div className="flex items-center gap-2 tabular-nums shrink-0">
                       <span className="text-[11px] text-[#737995] font-medium">
                         {cat.inUse} in use / {cat.total} total
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-lg font-semibold text-[10px] ${
+                        className={`px-2 py-0.5 rounded-full font-semibold text-[10px] ${
                           cat.total === 0
                             ? 'bg-slate-100 text-[#737995]'
                             : cat.loadPercent >= 70
                             ? 'bg-amber-50 text-amber-700'
-                            : 'bg-[#DCFCE7] text-[#16A34A]'
+                            : 'bg-[#DCFCE7] text-[#15803D]'
                         }`}
                       >
                         {cat.loadPercent}% load
@@ -825,13 +908,15 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  {/* Progress Bar */}
+                  {/* Gradient Progress Bar */}
                   <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
-                        cat.loadPercent >= 70 ? 'bg-amber-500' : 'bg-[#6338E8]'
+                        cat.loadPercent >= 70
+                          ? 'bg-amber-500'
+                          : 'bg-gradient-to-r from-[#6338E8] to-[#8B5CF6]'
                       }`}
-                      style={{ width: `${Math.max(cat.loadPercent, cat.inUse > 0 ? 5 : 0)}%` }}
+                      style={{ width: `${Math.max(cat.loadPercent, cat.inUse > 0 ? 8 : 0)}%` }}
                     />
                   </div>
                 </Link>
