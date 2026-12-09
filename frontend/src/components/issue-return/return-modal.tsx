@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { IssueRecord, ReturnCondition } from '@/types/issue-return';
 import { issueReturnStore } from '@/store/issue-return-store';
+import { authStore } from '@/store/auth-store';
 import { RotateCcwIcon, CheckCircleIcon, AlertTriangleIcon } from '@/components/ui/icons';
 
 interface ReturnModalProps {
@@ -21,21 +22,34 @@ export default function ReturnModal({ issue, isOpen, onClose, onSuccess }: Retur
   const [damageDescription, setDamageDescription] = useState('');
   const [missingReason, setMissingReason] = useState('');
   const [adminNotes, setAdminNotes] = useState('');
-  const [receivedBy, setReceivedBy] = useState('Admin (Sarah Jenkins)');
+  const [receivedBy, setReceivedBy] = useState(
+    () => authStore.getState().user?.name || 'Campus Administrator'
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   React.useEffect(() => {
-    if (issue) {
+    const syncAdminName = () => {
+      const currentName = authStore.getState().user?.name;
+      if (currentName) setReceivedBy(currentName);
+    };
+    syncAdminName();
+    const unsub = authStore.subscribe(syncAdminName);
+    return () => unsub();
+  }, []);
+
+  React.useEffect(() => {
+    if (isOpen && issue) {
       setReturningQuantity(issue.outstandingQuantity);
       setActualReturnDate(todayStr);
       setCondition('Good');
       setDamageDescription('');
       setMissingReason('');
       setAdminNotes('');
+      setReceivedBy(authStore.getState().user?.name || 'Campus Administrator');
       setError(null);
     }
-  }, [issue, todayStr]);
+  }, [isOpen, issue, todayStr]);
 
   if (!isOpen || !issue) return null;
 
@@ -75,24 +89,29 @@ export default function ReturnModal({ issue, isOpen, onClose, onSuccess }: Retur
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-8">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1226]/55 backdrop-blur-sm p-4 overflow-y-auto animate-modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) onClose();
+      }}
+    >
+      <div className="bg-white rounded-3xl max-w-lg w-full shadow-[0_24px_70px_rgba(23,26,53,0.28)] border border-[#DDD6FE]/80 overflow-hidden animate-modal-panel my-8">
         {/* Modal Header */}
-        <div className="bg-slate-900 text-white p-6 flex items-start justify-between">
+        <div className="bg-gradient-to-r from-[#171A35] via-[#2B2058] to-[#5B32E8] text-white p-6 flex items-start justify-between">
           <div>
-            <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold uppercase tracking-wider">
               <RotateCcwIcon size={16} />
-              <span>Equipment Check-in & Return Desk</span>
+              <span>Equipment Check-in &amp; Return Desk</span>
             </div>
             <h2 className="text-xl font-bold mt-1 text-white">Receive Equipment Return</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-indigo-100/80 mt-0.5">
               Issue Ref: <span className="font-mono text-emerald-300 font-bold">{issue.id}</span>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-white rounded-lg p-1.5 transition cursor-pointer"
+            className="text-indigo-200 hover:text-white hover:bg-white/10 rounded-xl p-1.5 transition-all duration-200 hover:rotate-90 cursor-pointer"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <line x1="18" y1="6" x2="6" y2="18" />

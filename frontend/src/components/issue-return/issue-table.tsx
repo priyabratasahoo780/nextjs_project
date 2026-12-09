@@ -341,25 +341,30 @@ export default function IssueTable({ bookings, onOpenIssueModal }: IssueTablePro
 
       {/* View File Modal */}
       {viewingBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-[#E7E8F1] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="bg-[#171B35] text-white p-5 flex items-start justify-between">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1226]/55 backdrop-blur-sm p-4 overflow-y-auto animate-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setViewingBooking(null);
+          }}
+        >
+          <div className="bg-white rounded-3xl max-w-lg w-full shadow-[0_24px_70px_rgba(23,26,53,0.28)] border border-[#DDD6FE]/80 overflow-hidden animate-modal-panel">
+            <div className="bg-gradient-to-r from-[#171A35] via-[#2B2058] to-[#5B32E8] text-white p-5 flex items-start justify-between">
               <div>
-                <div className="flex items-center gap-2 text-[#A78BFA] text-xs font-bold uppercase tracking-wider">
+                <div className="flex items-center gap-2 text-[#E9D5FF] text-xs font-bold uppercase tracking-wider">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   <span>Student Reservation Clearance Dossier</span>
                 </div>
                 <h2 className="text-lg font-black mt-1 text-white">{viewingBooking.bookingReference}</h2>
-                <p className="text-xs text-slate-300 mt-0.5">
+                <p className="text-xs text-indigo-100/80 mt-0.5">
                   Assigned Recipient: <span className="font-bold text-white">{viewingBooking.userName}</span> ({viewingBooking.userEmail})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setViewingBooking(null)}
-                className="text-slate-400 hover:text-white rounded-lg p-1.5 transition cursor-pointer"
+                className="text-indigo-200 hover:text-white hover:bg-white/10 rounded-xl p-1.5 transition-all duration-200 hover:rotate-90 cursor-pointer"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <line x1="18" y1="6" x2="6" y2="18" />
