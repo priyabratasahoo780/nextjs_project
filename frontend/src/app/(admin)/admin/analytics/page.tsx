@@ -217,9 +217,9 @@ export default function AdminAnalyticsPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 pb-10">
       {exportSuccessMsg && (
-        <div className="fixed top-6 right-6 z-50 bg-[#171B35] text-white px-4 py-2.5 rounded-2xl shadow-xl border border-slate-700 text-xs font-bold animate-in fade-in duration-200 flex items-center gap-2 print:hidden">
+        <div className="fixed top-6 right-6 z-50 bg-[#171B35] text-white px-4 py-2.5 rounded-2xl shadow-xl border border-slate-700 text-xs font-bold animate-modal-panel flex items-center gap-2 print:hidden">
           <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
             <polyline points="20 6 9 17 4 12" />
           </svg>
@@ -227,186 +227,194 @@ export default function AdminAnalyticsPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#6338E8] bg-[#6338E8]/10 px-2.5 py-0.5 rounded-full border border-[#6338E8]/20">
-              Institutional Intelligence
-            </span>
+      {/* Frosted Header Card */}
+      <div className="bg-white/88 backdrop-blur-xl rounded-3xl border border-[#E2DCFD] p-5 sm:p-6 shadow-[0_14px_36px_rgba(99,56,232,0.07)] animate-modal-panel">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EDE9FE] text-[#6338E8] border border-[#DDD6FE] text-[10px] font-bold uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#6338E8] animate-pulse" />
+              <span>Institutional Intelligence</span>
+            </div>
+            <h1 className="text-2xl sm:text-[28px] font-bold text-[#171B35] tracking-tight leading-tight">
+              Campus Fleet Telemetry &amp; Utilization Analytics
+            </h1>
+            <p className="text-xs sm:text-sm text-[#5A607F] max-w-2xl">
+              Historical booking density, category distribution, frequently booked assets, and utilization reports.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#171B35] tracking-tight mt-1.5">
-            Campus Fleet Telemetry &amp; Utilization Analytics
-          </h1>
-          <p className="text-xs sm:text-sm text-[#737995] mt-0.5">
-            Historical booking density, category distribution, frequently booked assets, and utilization reports.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <button
-            type="button"
-            onClick={handleExportCsvReport}
-            className="px-4 py-2 bg-white border border-[#E7E8F1] text-[#171B35] hover:border-[#6338E8] hover:text-[#6338E8] text-xs font-bold rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span>Export CSV Report</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 print:hidden">
+            <button
+              type="button"
+              onClick={handleExportCsvReport}
+              className="px-3.5 py-2.5 bg-white border border-[#E2DCFD] text-[#171B35] hover:border-[#6338E8] hover:text-[#6338E8] text-xs font-semibold rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Export CSV</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handlePrintReport}
-            className="px-4 py-2 bg-white border border-[#E7E8F1] text-[#171B35] hover:bg-slate-50 text-xs font-bold rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-            </svg>
-            <span>Print Report</span>
-          </button>
+            <button
+              type="button"
+              onClick={handlePrintReport}
+              className="px-3.5 py-2.5 bg-white border border-[#E2DCFD] text-[#171B35] hover:bg-[#FAF8FF] hover:border-[#6338E8] text-xs font-semibold rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              <span>Print Report</span>
+            </button>
 
-          <Link
-            href="/admin/bookings"
-            className="px-4 py-2 bg-gradient-to-r from-[#6338E8] to-[#8B5CF6] hover:from-[#5228D3] hover:to-[#7C3AED] text-white text-xs font-bold rounded-xl shadow-md shadow-[#6338E8]/20 transition cursor-pointer"
-          >
-            Audit Queue ({totalPending} Pending)
-          </Link>
+            <Link
+              href="/admin/bookings"
+              className="px-4 py-2.5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] hover:-translate-y-0.5 text-white text-xs font-semibold rounded-xl shadow-md shadow-[#6338E8]/25 transition-all whitespace-nowrap cursor-pointer"
+            >
+              Audit Queue ({totalPending} Pending)
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* KPI Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+      {/* 4 Unified Frosted KPI Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-stagger-1">
+        {/* Fulfilled Loans */}
+        <div className="bg-white/90 backdrop-blur-xl p-5 rounded-2xl border border-[#E7E5F8] shadow-[0_8px_24px_rgba(99,56,232,0.04)] hover:shadow-[0_12px_28px_rgba(99,56,232,0.08)] hover:-translate-y-0.5 transition-all flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#5A607F] uppercase tracking-wider">
                 Fulfilled Loans
               </span>
-              <div className="p-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200/70 text-[#171B35] flex items-center justify-center shrink-0">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               </div>
             </div>
-            <p className="text-3xl font-black text-slate-900 tracking-tight mt-1">{totalCompleted}</p>
+            <p className="text-3xl font-extrabold tabular-nums text-[#171B35] tracking-tight mt-2">{totalCompleted}</p>
           </div>
-          <p className="text-[11px] font-medium text-slate-500 mt-3 pt-3 border-t border-slate-100">
+          <p className="text-[11px] font-medium text-[#737995] mt-3 pt-2.5 border-t border-[#ECE9FA]">
             Successfully returned reservations
           </p>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        {/* Fleet Utilization */}
+        <div className="bg-white/90 backdrop-blur-xl p-5 rounded-2xl border border-[#E7E5F8] shadow-[0_8px_24px_rgba(99,56,232,0.04)] hover:shadow-[0_12px_28px_rgba(99,56,232,0.08)] hover:-translate-y-0.5 transition-all flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-sky-700 uppercase tracking-wider">
                 Fleet Utilization
               </span>
-              <div className="p-2 rounded-xl bg-blue-50 text-blue-600 font-bold text-xs">
+              <div className="w-8 h-8 rounded-xl bg-sky-50 border border-sky-200/70 text-sky-600 flex items-center justify-center shrink-0">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
               </div>
             </div>
-            <p className="text-3xl font-black text-blue-600 tracking-tight mt-1">{utilizationRate}%</p>
+            <p className="text-3xl font-extrabold tabular-nums text-sky-600 tracking-tight mt-2">{utilizationRate}%</p>
           </div>
-          <p className="text-[11px] font-medium text-slate-500 mt-3 pt-3 border-t border-slate-100">
-            {availableUnits} of {totalUnits} units free ({totalResources} assets)
+          <p className="text-[11px] font-medium text-[#737995] mt-3 pt-2.5 border-t border-[#ECE9FA]">
+            {availableUnits} of {totalUnits} units free ({totalResources} {totalResources === 1 ? 'asset' : 'assets'})
           </p>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        {/* On-Time Return Rate */}
+        <div className="bg-white/90 backdrop-blur-xl p-5 rounded-2xl border border-[#E7E5F8] shadow-[0_8px_24px_rgba(99,56,232,0.04)] hover:shadow-[0_12px_28px_rgba(99,56,232,0.08)] hover:-translate-y-0.5 transition-all flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
                 On-Time Return Rate
               </span>
-              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 font-bold text-xs">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-600 flex items-center justify-center shrink-0">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                 </svg>
               </div>
             </div>
-            <p className="text-3xl font-black text-emerald-600 tracking-tight mt-1">{onTimeRate}%</p>
+            <p className="text-3xl font-extrabold tabular-nums text-emerald-600 tracking-tight mt-2">{onTimeRate}%</p>
           </div>
-          <p className="text-[11px] font-medium text-slate-500 mt-3 pt-3 border-t border-slate-100">
-            {overdueCount} overdue active item(s)
+          <p className="text-[11px] font-medium text-[#737995] mt-3 pt-2.5 border-t border-[#ECE9FA]">
+            {overdueCount} overdue active {overdueCount === 1 ? 'item' : 'items'}
           </p>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+        {/* Approved Queue */}
+        <div className="bg-white/90 backdrop-blur-xl p-5 rounded-2xl border border-[#E7E5F8] shadow-[0_8px_24px_rgba(99,56,232,0.04)] hover:shadow-[0_12px_28px_rgba(99,56,232,0.08)] hover:-translate-y-0.5 transition-all flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-black text-purple-600 uppercase tracking-widest">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#5B32E8] uppercase tracking-wider">
                 Approved Queue
               </span>
-              <div className="p-2 rounded-xl bg-purple-50 text-purple-600 font-bold text-xs">
+              <div className="w-8 h-8 rounded-xl bg-[#F3EEFF] border border-[#DDD6FE] text-[#6338E8] flex items-center justify-center shrink-0">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
               </div>
             </div>
-            <p className="text-3xl font-black text-purple-600 tracking-tight mt-1">{totalApproved}</p>
+            <p className="text-3xl font-extrabold tabular-nums text-[#5B32E8] tracking-tight mt-2">{totalApproved}</p>
           </div>
-          <p className="text-[11px] font-medium text-slate-500 mt-3 pt-3 border-t border-slate-100">
-            {totalPending} pending request(s) awaiting review
+          <p className="text-[11px] font-medium text-[#737995] mt-3 pt-2.5 border-t border-[#ECE9FA]">
+            {totalPending} pending {totalPending === 1 ? 'request' : 'requests'} awaiting review
           </p>
         </div>
       </div>
 
       {/* Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-stagger-2">
         <BookingChart bookings={bookings} title="Weekly Reservation Volume" />
 
-        <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs flex flex-col justify-between space-y-5">
+        <div className="bg-white/92 backdrop-blur-xl p-6 rounded-3xl border border-[#E2DCFD] shadow-[0_12px_32px_rgba(99,56,232,0.06)] flex flex-col justify-between space-y-5">
           <div>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-[#ECE9FA] pb-3.5">
               <div>
-                <h3 className="font-black text-slate-900 text-base">Bookings by Category</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Distribution across active campus resources</p>
+                <h3 className="font-bold text-[#171B35] text-base">Bookings by Category</h3>
+                <p className="text-xs text-[#737995] mt-0.5">Distribution across active campus resources</p>
               </div>
-              <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-xl">
+              <span className="text-xs font-mono font-bold text-[#5B32E8] bg-[#F3EEFF] border border-[#DDD6FE] px-2.5 py-1 rounded-xl">
                 {totalBookingsQty} Reserved Units
               </span>
             </div>
 
-            <div className="space-y-4 pt-3">
+            <div className="space-y-3.5 pt-4">
               {totalBookingsQty === 0 ? (
                 <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
-                  <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2.5 shadow-inner border border-indigo-100/60">
-                    <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <div className="w-12 h-12 rounded-2xl bg-[#F3EEFF] border border-[#DDD6FE] text-[#6338E8] flex items-center justify-center mb-2.5">
+                    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                     </svg>
                   </div>
-                  <p className="text-xs font-black text-slate-800">No Category Reservations Yet</p>
-                  <p className="text-[11px] text-slate-400 mt-1 max-w-xs leading-relaxed">
-                    When students reserve cameras, laptops, or lab kits, category volume and share distribution will graph here automatically.
+                  <p className="text-xs font-extrabold text-[#171B35]">No Category Reservations Yet</p>
+                  <p className="text-[11px] text-[#737995] mt-1 max-w-xs leading-relaxed">
+                    When students reserve equipment, category volume and share distribution will graph here automatically.
                   </p>
                 </div>
               ) : (
-                categoryData.map((cat) => (
-                  <div key={cat.category} className="space-y-1.5 group">
-                    <div className="flex justify-between text-xs font-semibold">
-                      <span className="text-slate-800 group-hover:text-blue-600 transition font-bold">{cat.category}</span>
-                      <span className="text-slate-500 font-mono">
-                        {cat.bookings} units ({cat.percentage}%)
-                      </span>
+                categoryData
+                  .slice()
+                  .sort((a, b) => b.bookings - a.bookings)
+                  .map((cat) => (
+                    <div key={cat.category} className="space-y-1.5 group">
+                      <div className="flex justify-between text-xs font-semibold">
+                        <span className="text-[#171B35] group-hover:text-[#6338E8] transition font-bold">{cat.category}</span>
+                        <span className="text-[#5A607F] font-mono tabular-nums">
+                          {cat.bookings} {cat.bookings === 1 ? 'unit' : 'units'} ({cat.percentage}%)
+                        </span>
+                      </div>
+                      <div className="w-full bg-[#F1EEFC] h-2 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-[#5B32E8] to-[#8B5CF6] rounded-full transition-all duration-500"
+                          style={{ width: `${cat.bookings > 0 ? Math.max(cat.percentage, 4) : 0}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-linear-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-300"
-                        style={{ width: `${Math.max(cat.percentage, 2)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))
+                  ))
               )}
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
-            <span>Aggregated across {allCategories.length} campus equipment categories</span>
-            <Link href="/admin/resources" className="text-blue-600 font-bold hover:underline">
+          <div className="pt-3 border-t border-[#ECE9FA] text-[11px] text-[#737995] flex items-center justify-between">
+            <span>Aggregated across {allCategories.length} equipment categories</span>
+            <Link href="/admin/resources" className="text-[#5B32E8] font-bold hover:underline">
               Inspect Inventory &rarr;
             </Link>
           </div>
@@ -414,42 +422,42 @@ export default function AdminAnalyticsPage() {
       </div>
 
       {/* Frequently Booked Resources & Resource Utilization Report Table */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-stagger-3">
         {/* Frequently Booked Resources */}
-        <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="bg-white/92 backdrop-blur-xl p-6 rounded-3xl border border-[#E2DCFD] shadow-[0_12px_32px_rgba(99,56,232,0.06)] space-y-4">
+          <div className="flex items-center justify-between border-b border-[#ECE9FA] pb-3.5">
             <div>
-              <h3 className="font-black text-slate-900 text-base">Frequently Booked</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Top requested campus assets</p>
+              <h3 className="font-bold text-[#171B35] text-base">Frequently Booked</h3>
+              <p className="text-xs text-[#737995] mt-0.5">Top requested campus assets</p>
             </div>
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#EDE9FE] text-[#6338E8]">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#EDE9FE] text-[#5B32E8]">
               Top Demand
             </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {frequentlyBookedResources.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-8">No resources enrolled yet.</p>
+              <p className="text-xs text-[#737995] text-center py-8">No resources enrolled yet.</p>
             ) : (
               frequentlyBookedResources.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="p-3 rounded-2xl border border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3"
+                  className="p-3 rounded-2xl border border-[#ECE9FA] bg-[#FAF9FF] hover:bg-[#F3EEFF]/60 transition flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-7 h-7 rounded-xl bg-[#6338E8]/10 text-[#6338E8] font-black text-xs flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-[#5B32E8] to-[#7C4DFF] text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                       #{idx + 1}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-extrabold text-slate-900 truncate">{item.name}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{item.category}</p>
+                      <p className="text-xs font-bold text-[#171B35] truncate">{item.name}</p>
+                      <p className="text-[11px] text-[#737995] truncate">{item.category}</p>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-xs font-mono font-black text-[#6338E8] block">
+                  <div className="text-right shrink-0 tabular-nums">
+                    <span className="text-xs font-mono font-extrabold text-[#5B32E8] block">
                       {item.bookingCount} req
                     </span>
-                    <span className="text-[10px] text-slate-400">{item.unitsBooked} units</span>
+                    <span className="text-[10px] text-[#737995]">{item.unitsBooked} units</span>
                   </div>
                 </div>
               ))
@@ -458,60 +466,77 @@ export default function AdminAnalyticsPage() {
         </div>
 
         {/* Full Resource Utilization Breakdown Report */}
-        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="lg:col-span-2 bg-white/92 backdrop-blur-xl rounded-3xl border border-[#E2DCFD] shadow-[0_12px_32px_rgba(99,56,232,0.06)] overflow-hidden flex flex-col">
+          <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#ECE9FA] bg-gradient-to-r from-[#FAF8FF] via-white to-[#F7F5FF]">
             <div>
-              <h3 className="font-black text-slate-900 text-base">Resource Utilization Report</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="font-bold text-[#171B35] text-base">Resource Utilization Report</h3>
+              <p className="text-xs text-[#737995] mt-0.5">
                 Unit inventory capacity, active reservations, and completion breakdown
               </p>
             </div>
             <button
               type="button"
               onClick={handleExportCsvReport}
-              className="text-xs font-bold text-[#6338E8] hover:underline cursor-pointer self-start sm:self-center print:hidden"
+              className="px-3.5 py-1.5 rounded-xl bg-[#F3EEFF] hover:bg-[#EDE9FE] text-xs font-bold text-[#5B32E8] cursor-pointer self-start sm:self-center transition print:hidden"
             >
               Download CSV &rarr;
             </button>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto flex-1">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-400 uppercase font-bold text-[10px] tracking-wider">
-                  <th className="py-2.5 pr-3">Resource</th>
-                  <th className="py-2.5 px-2">Category</th>
-                  <th className="py-2.5 px-2 text-center">Stock (Free/Tot)</th>
-                  <th className="py-2.5 px-2 text-center">Bookings</th>
-                  <th className="py-2.5 px-2 text-center">Completed</th>
-                  <th className="py-2.5 pl-2 text-right">Load %</th>
+                <tr className="bg-[#FAF9FF] border-b border-[#E2DCFD] divide-x divide-[#ECE9FA] text-[#5A607F] uppercase font-bold text-[10px] tracking-wider">
+                  <th className="py-3 px-4 whitespace-nowrap">Resource</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Category</th>
+                  <th className="py-3 px-3 text-center whitespace-nowrap">Stock (Free / Tot)</th>
+                  <th className="py-3 px-3 text-center whitespace-nowrap">Bookings</th>
+                  <th className="py-3 px-3 text-center whitespace-nowrap">Completed</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Load %</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {resourceUtilizationRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3 pr-3 font-bold text-slate-900 max-w-[180px] truncate">
-                      {row.name}
-                    </td>
-                    <td className="py-3 px-2 text-slate-600">{row.category}</td>
-                    <td className="py-3 px-2 text-center font-mono">
-                      <span className="text-emerald-600 font-bold">{row.availableQuantity}</span>
-                      <span className="text-slate-300"> / </span>
-                      <span className="text-slate-700 font-semibold">{row.totalQuantity}</span>
-                    </td>
-                    <td className="py-3 px-2 text-center font-mono font-bold text-slate-800">
-                      {row.bookingCount}
-                    </td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-600">
-                      {row.completedLoans}
-                    </td>
-                    <td className="py-3 pl-2 text-right">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#EDE9FE] text-[#6338E8]">
-                        {row.utilPercent}%
-                      </span>
+              <tbody className="divide-y divide-[#ECE9FA]">
+                {resourceUtilizationRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-10 text-center text-xs text-[#737995]">
+                      No resource inventory rows available yet.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  resourceUtilizationRows.map((row, rowIdx) => (
+                    <tr
+                      key={row.id}
+                      className={`divide-x divide-[#ECE9FA] transition-colors ${
+                        rowIdx % 2 === 1 ? 'bg-[#FCFBFF]' : 'bg-white'
+                      } hover:bg-[#F5F3FF]`}
+                    >
+                      <td className="py-3 px-4 font-bold text-[#171B35] max-w-[180px] truncate whitespace-nowrap">
+                        {row.name}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-[#EDE9FE] text-[#6338E8] text-[10px] font-semibold">
+                          {row.category}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-center font-mono whitespace-nowrap tabular-nums">
+                        <span className="text-emerald-600 font-bold">{row.availableQuantity}</span>
+                        <span className="text-slate-300"> / </span>
+                        <span className="text-[#171B35] font-semibold">{row.totalQuantity}</span>
+                      </td>
+                      <td className="py-3 px-3 text-center font-mono font-bold text-[#171B35] whitespace-nowrap tabular-nums">
+                        {row.bookingCount}
+                      </td>
+                      <td className="py-3 px-3 text-center font-mono text-[#5A607F] whitespace-nowrap tabular-nums">
+                        {row.completedLoans}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap tabular-nums">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#EDE9FE] text-[#5B32E8]">
+                          {row.utilPercent}%
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
