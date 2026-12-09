@@ -33,14 +33,16 @@ const STORAGE_KEY = 'resourcehub_bookings_v3';
 
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
+  const activeToken = authStore.getState().token;
+  if (activeToken) return activeToken;
   try {
-    const direct = localStorage.getItem('token');
-    if (direct) return direct;
     const stored = localStorage.getItem('resourcehub_auth');
     if (stored) {
       const parsed = JSON.parse(stored);
-      return parsed.token || null;
+      if (parsed?.token) return parsed.token;
     }
+    const direct = localStorage.getItem('token');
+    if (direct) return direct;
   } catch {
     // ignore
   }

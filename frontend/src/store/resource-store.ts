@@ -4,6 +4,7 @@ import { Resource, ResourceFilterParams } from '../types/resource';
 import { mockResources } from '../data/mock-resources';
 import { getCategoryFallbackImage, isDemoAccount } from '../lib/utils';
 import { API_BASE_URL } from '../lib/constants';
+import { authStore } from './auth-store';
 
 const API_URL = API_BASE_URL;
 
@@ -14,14 +15,16 @@ interface ResourceStoreState {
 
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
+  const activeToken = authStore.getState().token;
+  if (activeToken) return activeToken;
   try {
-    const direct = localStorage.getItem('token');
-    if (direct) return direct;
     const stored = localStorage.getItem('resourcehub_auth');
     if (stored) {
       const parsed = JSON.parse(stored);
-      return parsed.token || null;
+      if (parsed?.token) return parsed.token;
     }
+    const direct = localStorage.getItem('token');
+    if (direct) return direct;
   } catch {
     // ignore
   }
@@ -220,6 +223,11 @@ export const resourceStore = {
           Array.isArray(json?.errors) && json.errors.length > 0
             ? json.errors.join(' | ')
             : json?.message || `Failed to save resource (HTTP ${res.status}).`;
+        if (res.status === 403 && msg.toLowerCase().includes('admin access required')) {
+          throw new Error(
+            'Admin access required. Your active session token belongs to a non-admin account — please Sign out and Sign in again on the Admin / Staff tab.'
+          );
+        }
         throw new Error(msg);
       }
 
@@ -342,6 +350,11 @@ export const resourceStore = {
           Array.isArray(json?.errors) && json.errors.length > 0
             ? json.errors.join(' | ')
             : json?.message || `Failed to update resource (HTTP ${res.status}).`;
+        if (res.status === 403 && msg.toLowerCase().includes('admin access required')) {
+          throw new Error(
+            'Admin access required. Your active session token belongs to a non-admin account — please Sign out and Sign in again on the Admin / Staff tab.'
+          );
+        }
         throw new Error(msg);
       }
 

@@ -1,17 +1,21 @@
 'use client';
 
 import { API_BASE_URL } from './constants';
+import { authStore } from '../store/auth-store';
 
 const BASE_URL = API_BASE_URL;
 
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;
+  const activeToken = authStore.getState().token;
+  if (activeToken) return activeToken;
   try {
     const stored = localStorage.getItem('resourcehub_auth');
     if (stored) {
       const parsed = JSON.parse(stored);
-      return parsed.token || null;
+      if (parsed?.token) return parsed.token;
     }
+    return localStorage.getItem('token');
   } catch {
     // ignore
   }
@@ -62,7 +66,7 @@ export async function apiRequest<T>(
   if (!response.ok) {
     // Auto-logout on 401
     if (response.status === 401 && typeof window !== 'undefined') {
-      localStorage.removeItem('resourcehub_auth');
+      authStore.logout();
     }
     throw new ApiError(response.status, data.message || 'Request failed', data.errors);
   }

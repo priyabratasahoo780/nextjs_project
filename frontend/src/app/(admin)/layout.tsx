@@ -16,9 +16,11 @@ import {
   BellIcon,
 } from '@/components/ui/icons';
 import { authStore } from '@/store/auth-store';
+import { authApiService } from '@/services/auth-api-service';
 import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
 import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
 import { issueReturnStore, fetchIssuesFromApi } from '@/store/issue-return-store';
+import { isDemoAccount } from '@/lib/utils';
 import { User } from '@/types/user';
 
 export default function AdminLayout({
@@ -59,6 +61,36 @@ export default function AdminLayout({
     fetchResourcesFromApi();
     fetchBookingsFromApi();
     fetchIssuesFromApi();
+
+    if (!isDemoAccount(initialState.user.email)) {
+      authApiService
+        .getMe()
+        .then((fresh) => {
+          if (fresh.role !== 'ADMIN') {
+            authStore.logout();
+            router.replace('/login?role=admin');
+            return;
+          }
+          authStore.updateUserProfile({
+            name: fresh.name,
+            role: 'Admin',
+            department: fresh.department || 'Administration',
+            studentOrEmployeeId: fresh.studentOrEmployeeId || '',
+            phone: fresh.phone || '',
+            universityCode: fresh.universityCode,
+            universityName: fresh.universityName,
+            avatarUrl: fresh.profileImage,
+            profileImage: fresh.profileImage,
+            createdAt: fresh.createdAt,
+          });
+        })
+        .catch((err: any) => {
+          if (err?.statusCode === 401 || err?.statusCode === 403) {
+            authStore.logout();
+            router.replace('/login?role=admin');
+          }
+        });
+    }
 
     const syncAlerts = () => {
       setPendingCount(bookingStore.getAll().filter((b) => b.status === 'Pending').length);

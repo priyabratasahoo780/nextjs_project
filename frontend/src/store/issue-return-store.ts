@@ -12,6 +12,7 @@ import {
 } from '../types/issue-return';
 import { bookingStore } from './booking-store';
 import { resourceStore } from './resource-store';
+import { authStore } from './auth-store';
 import { API_BASE_URL } from '../lib/constants';
 
 const STORAGE_KEY = 'resourcehub_issue_return_v1';
@@ -19,14 +20,16 @@ const API_URL = API_BASE_URL;
 
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
+  const activeToken = authStore.getState().token;
+  if (activeToken) return activeToken;
   try {
-    const direct = localStorage.getItem('token');
-    if (direct) return direct;
     const stored = localStorage.getItem('resourcehub_auth');
     if (stored) {
       const parsed = JSON.parse(stored);
-      return parsed.token || null;
+      if (parsed?.token) return parsed.token;
     }
+    const direct = localStorage.getItem('token');
+    if (direct) return direct;
   } catch {
     // ignore
   }
