@@ -25,7 +25,7 @@ export default function BookingsPage() {
 
   useEffect(() => {
     setMounted(true);
-    fetchBookingsFromApi();
+    fetchBookingsFromApi(true);
 
     if (typeof window !== 'undefined') {
       const statusParam = new URLSearchParams(window.location.search).get('status');
@@ -35,10 +35,26 @@ export default function BookingsPage() {
       }
     }
 
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible') {
+        fetchBookingsFromApi(true);
+      }
+    };
+    window.addEventListener('focus', handleVisible);
+    document.addEventListener('visibilitychange', handleVisible);
+    const poll = setInterval(() => {
+      fetchBookingsFromApi(true);
+    }, 8000);
+
     const unsubscribe = bookingStore.subscribe(() => {
       setBookings(bookingStore.getAll());
     });
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', handleVisible);
+      document.removeEventListener('visibilitychange', handleVisible);
+      clearInterval(poll);
+    };
   }, []);
 
   const handleResetFilters = () => {

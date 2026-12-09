@@ -74,7 +74,7 @@ function mapApiBookingToFrontend(b: any): Booking {
     status: (b.status
       ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase()
       : 'Pending') as BookingStatus,
-    adminNotes: b.adminNotes,
+    adminNotes: b.adminNotes || b.rejectionReason,
     location: b.location || 'Campus Facilities',
     universityCode: b.universityCode,
     universityName: b.universityName,
@@ -97,9 +97,9 @@ async function fetchWithSingleRetry(url: string, headers: Record<string, string>
   }
 }
 
-export async function fetchBookingsFromApi(): Promise<void> {
+export async function fetchBookingsFromApi(force: boolean = false): Promise<void> {
   if (typeof window === 'undefined') return;
-  if (inFlightBookingSync) return inFlightBookingSync;
+  if (inFlightBookingSync && !force) return inFlightBookingSync;
 
   inFlightBookingSync = (async () => {
     try {
@@ -144,6 +144,40 @@ export async function fetchBookingsFromApi(): Promise<void> {
   })();
 
   return inFlightBookingSync;
+}
+
+export async function fetchBookingByIdFromApi(bookingId: string): Promise<Booking | null> {
+  if (typeof window === 'undefined' || !bookingId) return null;
+  const token = getAuthToken();
+  if (!token || bookingId.startsWith('BK-')) return null;
+
+  try {
+    const res = await fetchWithSingleRetry(`${API_URL}/bookings/${encodeURIComponent(bookingId)}`, {
+      Authorization: `Bearer ${token}`,
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json?.data?._id) {
+      const mapped = mapApiBookingToFrontend(json.data);
+      const exists = currentState.bookings.some(
+        (b) => b.id === mapped.id || b.bookingReference === mapped.bookingReference
+      );
+      currentState = {
+        ...currentState,
+        bookings: exists
+          ? currentState.bookings.map((b) =>
+              b.id === mapped.id || b.bookingReference === mapped.bookingReference ? mapped : b
+            )
+          : [mapped, ...currentState.bookings],
+      };
+      saveToStorage();
+      notify();
+      return mapped;
+    }
+  } catch {
+    // ignore transient offline fetch
+  }
+  return null;
 }
 
 if (typeof window !== 'undefined') {

@@ -53,15 +53,15 @@ export default function BookingTimeline({ booking }: BookingTimelineProps) {
 
   return (
     <div className="space-y-4">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+      <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#6338E8]">
         Reservation Progress Timeline
       </h3>
 
-      <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+      <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#E7E5F8]">
         {steps.map((step, idx) => {
           let dotColor = 'bg-slate-300 border-white';
           if (step.status === 'complete') {
-            dotColor = 'bg-blue-600 border-white ring-2 ring-blue-500/20';
+            dotColor = 'bg-[#6338E8] border-white ring-2 ring-[#6338E8]/20';
           } else if (step.status === 'current') {
             dotColor = 'bg-amber-500 border-white ring-2 ring-amber-500/20 animate-pulse';
           } else if (step.status === 'failed') {
@@ -74,8 +74,8 @@ export default function BookingTimeline({ booking }: BookingTimelineProps) {
                 className={`absolute -left-6 top-1 w-3 h-3 rounded-full border-2 ${dotColor}`}
               />
               <div>
-                <p className="text-xs font-bold text-slate-900">{step.title}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                <p className="text-xs font-bold text-[#171B35]">{step.title}</p>
+                <p className="text-[11px] text-[#737995] mt-0.5 leading-relaxed">
                   {step.description}
                 </p>
               </div>
