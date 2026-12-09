@@ -168,21 +168,27 @@ export default function UserDashboardPage() {
         const featured = resources[0];
         if (resources.length === 0 && !isDemo) {
           return (
-            <div className="bg-gradient-to-r from-[#171A35] via-[#21264B] to-[#171A35] rounded-2xl p-6 sm:p-7 text-white shadow-md border border-[#2B325F] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
-              <div className="space-y-2 relative z-10 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 text-[#A5B4FC] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/40">
+            <div className="bg-[#171A35] rounded-2xl p-6 sm:p-8 text-white shadow-md border border-[#2B325F] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden min-h-[195px]">
+              <img
+                src="/images/campus-ghibli-banner.jpg"
+                alt="Campus Twilight Illustration"
+                className="absolute inset-0 w-full h-full object-cover object-right md:object-center opacity-90 pointer-events-none select-none"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#141730]/95 via-[#171A35]/80 to-[#171A35]/20 pointer-events-none" />
+              <div className="space-y-2.5 relative z-10 max-w-xl">
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#6338E8]/40 text-[#C7D2FE] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/50 backdrop-blur-xs">
                   {currentUser?.universityName || 'University Resource Pool'}
                 </div>
-                <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
                   Your Campus Catalogue Is Ready
                 </h2>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-slate-200/90 leading-relaxed">
                   No equipment or rooms have been added by your university administrator yet. Once your admin enrolls resources under your campus ID, they will appear here automatically.
                 </p>
-                <div className="pt-2">
+                <div className="pt-1.5">
                   <Link
                     href="/bookings/new"
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-white text-[#171A35] hover:bg-slate-100 text-xs font-bold rounded-xl transition shadow-xs"
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-white text-[#171A35] hover:bg-slate-100 text-xs font-bold rounded-xl transition shadow-sm"
                   >
                     <span>Request Custom Unlisted Item</span>
                     <span>&rarr;</span>
@@ -204,19 +210,25 @@ export default function UserDashboardPage() {
         const heroBadge = featured?.name || 'Featured Campus Pool';
 
         return (
-          <div className="bg-gradient-to-r from-[#171A35] via-[#21264B] to-[#171A35] rounded-2xl p-6 sm:p-7 text-white shadow-md border border-[#2B325F] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+          <div className="bg-[#171A35] rounded-2xl p-6 sm:p-7 text-white shadow-md border border-[#2B325F] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+            <img
+              src="/images/campus-ghibli-banner.jpg"
+              alt="Campus Twilight Illustration"
+              className="absolute inset-0 w-full h-full object-cover object-right md:object-center opacity-75 pointer-events-none select-none"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#141730]/95 via-[#171A35]/85 to-[#171A35]/45 pointer-events-none" />
             <div className="space-y-2 relative z-10 max-w-xl">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6338E8]/30 text-[#A5B4FC] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/40">
+              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#6338E8]/40 text-[#C7D2FE] text-[10px] font-bold uppercase tracking-wider border border-[#6338E8]/50 backdrop-blur-xs">
                 {currentUser?.universityName || 'Featured Campus Pool'}
               </div>
               <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
                 {heroTitle}
               </h2>
-              <p className="text-xs text-slate-300 leading-relaxed">{heroDesc}</p>
+              <p className="text-xs text-slate-200/90 leading-relaxed">{heroDesc}</p>
               <div className="pt-2">
                 <Link
                   href="/resources"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-white text-[#171A35] hover:bg-slate-100 text-xs font-bold rounded-xl transition shadow-xs"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-white text-[#171A35] hover:bg-slate-100 text-xs font-bold rounded-xl transition shadow-sm"
                 >
                   <span>Explore Campus Assets</span>
                   <span>&rarr;</span>
@@ -224,8 +236,8 @@ export default function UserDashboardPage() {
               </div>
             </div>
 
-            <div className="relative shrink-0 flex items-center justify-center md:justify-end">
-              <div className="relative w-44 h-28 sm:w-56 sm:h-32 rounded-xl overflow-hidden shadow-xl border border-white/20 group">
+            <div className="relative z-10 shrink-0 flex items-center justify-center md:justify-end">
+              <div className="relative w-44 h-28 sm:w-56 sm:h-32 rounded-xl overflow-hidden shadow-xl border border-white/25 group">
                 <img
                   src={heroImg}
                   alt={heroBadge}
