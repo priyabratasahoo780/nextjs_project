@@ -123,15 +123,15 @@ export default function HomePage() {
 
       {/* 1. Header / Navbar (Matching Image 4) */}
       <header className="relative z-30 border-b border-purple-100/60 bg-white/70 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link href="/" className="flex items-center gap-2 shrink-0">
             <img
               src="/ICON.png"
               alt="ResourceHub"
-              className="w-9 h-9 rounded-xl object-contain shadow-sm shadow-[#6338E8]/30 shrink-0"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-contain shadow-sm shadow-[#6338E8]/30 shrink-0"
             />
-            <span className="font-extrabold text-xl tracking-tight text-[#171B35]">
+            <span className="font-extrabold text-lg sm:text-xl tracking-tight text-[#171B35]">
               ResourceHub
             </span>
           </Link>

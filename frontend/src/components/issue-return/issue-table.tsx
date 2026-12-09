@@ -194,8 +194,126 @@ export default function IssueTable({ bookings, issues = [], onOpenIssueModal }: 
         </div>
       </div>
 
-      {/* Structured Line-by-Line Dispatch Table */}
-      <div>
+      {/* Mobile Card List (Phones < 768px) */}
+      <div className="md:hidden divide-y divide-[#ECE9FA]">
+        {activeTab === 'ready' ? (
+          filtered.length === 0 ? (
+            <div className="py-10 px-4 text-center text-[#737995]">
+              <p className="font-extrabold text-[#171B35] text-sm">Dispatch queue is all caught up</p>
+              <p className="text-xs text-[#737995] mt-1">
+                All supervisor-approved bookings have been dispatched.
+              </p>
+              {issues.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('dispatched')}
+                  className="mt-3 px-4 py-2 rounded-xl bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white text-xs font-bold shadow-sm cursor-pointer"
+                >
+                  View Dispatched Loans ({issues.length}) &rarr;
+                </button>
+              )}
+            </div>
+          ) : (
+            filtered.map((b) => {
+              const initialLetter = b.userName ? b.userName.trim().charAt(0).toUpperCase() : 'U';
+              return (
+                <div key={b.id} className="p-4 space-y-3 bg-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      href={`/admin/bookings/${b.id}`}
+                      className="font-mono font-bold text-xs text-[#4F46E5] hover:underline"
+                    >
+                      {b.bookingReference}
+                    </Link>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                      Ready
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-[#EDE9FE] text-[#6338E8] font-bold text-xs flex items-center justify-center shrink-0">
+                        {initialLetter}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#171B35] truncate">{b.userName}</p>
+                        <p className="text-[11px] text-[#5B32E8] font-semibold truncate">
+                          {b.resourceName} &bull; {b.quantity} {b.quantity === 1 ? 'Unit' : 'Units'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-[#5A607F] bg-[#FAF9FF] px-3 py-2 rounded-xl border border-[#ECE9FA]">
+                    <span className="font-semibold text-[#171B35]">{formatSlotDate(b.date)}</span>
+                    <span>{b.startTime} &ndash; {b.endTime}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setViewingBooking(b)}
+                      className="py-2 border border-[#E7E8F1] bg-white text-xs font-bold text-[#171B35] rounded-xl cursor-pointer"
+                    >
+                      View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenIssueModal(b)}
+                      className="py-2 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+                    >
+                      Issue &rarr;
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )
+        ) : filteredIssues.length === 0 ? (
+          <div className="py-10 px-4 text-center text-[#737995]">
+            <p className="font-bold text-[#171B35] text-sm">No dispatched loans found</p>
+          </div>
+        ) : (
+          filteredIssues.map((iss) => (
+            <div key={iss.id} className="p-4 space-y-3 bg-white">
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  href={`/admin/issue-return/${iss.id}`}
+                  className="font-mono font-bold text-xs text-[#5B32E8] hover:underline"
+                >
+                  {iss.id}
+                </Link>
+                <IssueStatusBadge status={iss.status} />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-[#171B35]">{iss.studentName}</p>
+                <p className="text-[11px] text-[#5B32E8] font-semibold">
+                  {iss.resourceName} &bull; {iss.issuedQuantity} {iss.issuedQuantity === 1 ? 'Unit' : 'Units'}
+                </p>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-[#5A607F] bg-[#FAF9FF] px-3 py-2 rounded-xl border border-[#ECE9FA]">
+                <span>Iss: {formatSlotDate(iss.issueDate)}</span>
+                <span>Due: {formatSlotDate(iss.expectedReturnDate)}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href={`/admin/issue-return/${iss.id}`}
+                  className="py-2 text-center border border-[#E7E8F1] bg-white text-xs font-bold text-[#171B35] rounded-xl"
+                >
+                  Dossier
+                </Link>
+                <Link
+                  href="/admin/issue-return/returns"
+                  className="py-2 text-center bg-[#171B35] text-white text-xs font-bold rounded-xl"
+                >
+                  Returns &rarr;
+                </Link>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Structured Line-by-Line Dispatch Table (Tablet & Desktop) */}
+      <div className="hidden md:block">
         <div className="overflow-x-auto">
           {activeTab === 'ready' ? (
             <table className="w-full text-left border-collapse text-xs">

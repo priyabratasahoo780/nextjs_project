@@ -161,7 +161,7 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F3FE] flex font-sans antialiased text-[#171B35] relative">
+    <div className="min-h-screen bg-[#F5F3FE] flex font-sans antialiased text-[#171B35] relative overflow-x-hidden">
       {/* Admin Portal Global Background Image across all /admin pages */}
       <div
         aria-hidden="true"
@@ -211,6 +211,19 @@ export default function AdminLayout({
               </span>
             </div>
           </Link>
+
+          {adminUniversityCode && (
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              className="sm:hidden mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold bg-white/90 text-[#5B32E8] border border-[#DDD6FE] cursor-pointer"
+            >
+              <span>{adminUniversityCode}</span>
+              <span className="font-sans text-[9px] text-[#737995]">
+                {copiedCode ? '(Copied)' : '(Copy)'}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Navigation Section */}
@@ -306,12 +319,12 @@ export default function AdminLayout({
 
       <div className="hidden lg:block w-64 shrink-0" />
       <div className="flex-1 flex flex-col min-w-0 relative z-10">
-        <header className="h-16 border-b border-white/70 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md bg-white/65">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <header className="h-16 border-b border-white/70 px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-30 backdrop-blur-md bg-white/65">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+              className="lg:hidden p-2 text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer shrink-0"
               aria-label="Open Navigation Menu"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -320,7 +333,7 @@ export default function AdminLayout({
             </button>
 
             <div
-              className="inline-flex items-center gap-2.5 text-[#171B35] text-xs sm:text-sm font-semibold"
+              className="inline-flex items-center gap-2 sm:gap-2.5 text-[#171B35] text-xs sm:text-sm font-semibold min-w-0"
               title={`Active Institutional Partition: ${adminUniversityName}`}
             >
               <span className="w-7 h-7 rounded-lg bg-[#6338E8] text-white flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
@@ -328,7 +341,7 @@ export default function AdminLayout({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
               </span>
-              <span className="max-w-[180px] sm:max-w-[260px] truncate">{adminUniversityName}</span>
+              <span className="max-w-[110px] xs:max-w-[150px] sm:max-w-[260px] truncate">{adminUniversityName}</span>
             </div>
 
             {/* Registration Code Pill */}
@@ -337,7 +350,7 @@ export default function AdminLayout({
                 type="button"
                 onClick={handleCopyCode}
                 title="Click to copy institution code"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-[#F8F9FD] hover:bg-[#EDE9FE]/60 text-[#5A607F] border border-[#E7E8F1] transition cursor-pointer shrink-0"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-[#F8F9FD] hover:bg-[#EDE9FE]/60 text-[#5A607F] border border-[#E7E8F1] transition cursor-pointer shrink-0"
               >
                 <span>{adminUniversityCode}</span>
                 <span className="font-sans font-medium text-[10px] text-[#737995]">
@@ -358,7 +371,7 @@ export default function AdminLayout({
           </div>
 
           {/* Right: Notification Bell, Avatar + Chevron, Outlined Sign Out */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
 
             {/* Notification Bell */}
             <div className="relative" ref={notificationMenuRef}>
@@ -375,7 +388,7 @@ export default function AdminLayout({
               </button>
 
               {notificationsOpen && (
-                <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-in fade-in">
+                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-72 max-w-xs bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-modal-panel">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 font-bold text-[#171B35]">
                     <span>Admin Alerts</span>
                     <span className="text-[10px] text-[#6338E8] font-semibold">Active</span>
@@ -424,7 +437,7 @@ export default function AdminLayout({
             <button
               type="button"
               onClick={handleLogout}
-              className="text-xs text-[#171B35] hover:text-[#EF4444] font-semibold px-3.5 py-1.5 rounded-xl border border-[#E7E8F1] bg-white hover:bg-rose-50 hover:border-rose-200 transition cursor-pointer shadow-2xs"
+              className="text-xs text-[#171B35] hover:text-[#EF4444] font-semibold px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-[#E7E8F1] bg-white hover:bg-rose-50 hover:border-rose-200 transition cursor-pointer whitespace-nowrap shadow-2xs"
             >
               Sign out
             </button>

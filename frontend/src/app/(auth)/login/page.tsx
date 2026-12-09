@@ -183,7 +183,7 @@ function LoginFormContent() {
       </div>
 
       {/* Role Selection Tabs */}
-      <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-6">
+      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 bg-slate-100 rounded-xl mb-5">
         <button
           type="button"
           onClick={() => {
@@ -192,16 +192,16 @@ function LoginFormContent() {
             setRoleMismatchTarget(null);
             setFieldErrors({});
           }}
-          className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`py-2 px-2 sm:px-3 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer ${
             selectedRole === 'USER'
               ? 'bg-white text-[#6338E8] shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
           </svg>
-          Student / User
+          <span>Student / User</span>
         </button>
 
         <button
@@ -212,39 +212,39 @@ function LoginFormContent() {
             setRoleMismatchTarget(null);
             setFieldErrors({});
           }}
-          className={`py-2 px-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`py-2 px-2 sm:px-3 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer ${
             selectedRole === 'ADMIN'
               ? 'bg-white text-amber-600 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
           </svg>
-          Admin / Staff
+          <span>Admin / Staff</span>
         </button>
       </div>
 
       {/* Role Notice */}
-      <div className={`p-3 rounded-xl text-xs mb-4 flex items-center justify-between ${
+      <div className={`p-3 rounded-xl text-xs mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
         selectedRole === 'ADMIN'
           ? 'bg-amber-50 border border-amber-200 text-amber-800'
           : 'bg-[#6338E8]/10 border border-[#6338E8]/20 text-[#6338E8]'
       }`}>
-        <div className="flex items-center gap-2">
-          <span className="font-semibold uppercase tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-white/70">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+          <span className="font-semibold uppercase tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-white/70 shrink-0">
             {selectedRole === 'ADMIN' ? 'Admin Portal' : 'User Portal'}
           </span>
-          <span>
+          <span className="leading-snug">
             {selectedRole === 'ADMIN'
-              ? 'Equipment Approvals & Inventory Management'
-              : 'Equipment Booking & Resource Browsing'}
+              ? 'Equipment Approvals & Inventory'
+              : 'Equipment Booking & Resources'}
           </span>
         </div>
         <button
           type="button"
           onClick={() => fillDemoCredentials(selectedRole)}
-          className="text-xs font-semibold underline hover:no-underline ml-2 whitespace-nowrap cursor-pointer"
+          className="text-xs font-semibold underline hover:no-underline self-start sm:self-center shrink-0 whitespace-nowrap cursor-pointer"
         >
           Fill Demo
         </button>
@@ -354,7 +354,7 @@ function LoginFormContent() {
         </button>
       </form>
 
-      <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+      <div className="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 text-center sm:text-left">
         <span>Need a new account?</span>
         <Link
           href={`/register?role=${selectedRole.toLowerCase()}`}

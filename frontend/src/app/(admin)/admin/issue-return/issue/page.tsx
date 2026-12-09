@@ -89,11 +89,11 @@ export default function IssueManagementPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="px-4 py-2.5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] hover:-translate-y-0.5 text-white rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-2 shadow-md shadow-[#6338E8]/25 cursor-pointer"
+              className="w-full sm:w-auto justify-center px-4 py-2.5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] hover:-translate-y-0.5 text-white rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-2 shadow-md shadow-[#6338E8]/25 cursor-pointer"
             >
               <QrCodeIcon size={15} />
               <span>Scan QR / Booking Ref</span>
@@ -101,7 +101,7 @@ export default function IssueManagementPage() {
 
             <Link
               href="/admin/issue-return/returns"
-              className="px-4 py-2.5 bg-[#171B35] hover:bg-[#0F1225] hover:-translate-y-0.5 text-white rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm"
+              className="w-full sm:w-auto justify-center px-4 py-2.5 bg-[#171B35] hover:bg-[#0F1225] hover:-translate-y-0.5 text-white rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm"
             >
               <span>Returns Desk</span>
               <span>&rarr;</span>

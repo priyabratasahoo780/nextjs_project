@@ -172,8 +172,84 @@ export default function ReturnTable({ issues, onOpenReturnModal }: ReturnTablePr
         </div>
       </div>
 
-      {/* Structured Row & Column Return Table */}
-      <div className="overflow-x-auto">
+      {/* Mobile Card List (Phones < 768px) */}
+      <div className="md:hidden divide-y divide-[#ECE9FA]">
+        {filtered.length === 0 ? (
+          <div className="py-10 px-4 text-center text-[#737995]">
+            <p className="font-extrabold text-[#171B35] text-sm">
+              {selectedStatus === 'Active'
+                ? 'No outstanding equipment in custody'
+                : 'No matching return records'}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
+              {selectedStatus === 'Active' && returnedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedStatus('ReturnedGroup')}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white text-xs font-bold shadow-sm cursor-pointer"
+                >
+                  View Completed ({returnedCount}) &rarr;
+                </button>
+              )}
+              <Link
+                href="/admin/issue-return/issue"
+                className="px-4 py-2 rounded-xl bg-white border border-[#E2DCFD] text-[#171B35] text-xs font-bold"
+              >
+                Issue Desk
+              </Link>
+            </div>
+          </div>
+        ) : (
+          filtered.map((iss) => (
+            <div key={iss.id} className="p-4 space-y-3 bg-white">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <Link
+                    href={`/admin/issue-return/${iss.id}`}
+                    className="font-mono font-bold text-xs text-[#5B32E8] hover:underline block"
+                  >
+                    {iss.id}
+                  </Link>
+                  <span className="font-mono text-[10px] text-[#737995]">{iss.bookingReference}</span>
+                </div>
+                <IssueStatusBadge status={iss.status} />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-[#171B35]">{iss.studentName}</p>
+                <p className="text-[11px] font-semibold text-[#5B32E8]">{iss.resourceName}</p>
+              </div>
+              <div className="flex items-center justify-between text-[11px] bg-[#FAF9FF] px-3 py-2 rounded-xl border border-[#ECE9FA] tabular-nums">
+                <span className="font-mono font-bold text-[#171B35]">
+                  Iss {iss.issuedQuantity} &bull; Ret {iss.returnedQuantity} &bull; Out {iss.outstandingQuantity}
+                </span>
+                <span className={iss.status === 'Overdue' ? 'text-rose-600 font-bold' : 'text-[#5A607F]'}>
+                  Due {formatShortDate(iss.expectedReturnDate)}
+                </span>
+              </div>
+              <div className={`grid gap-2 ${iss.outstandingQuantity > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                <Link
+                  href={`/admin/issue-return/${iss.id}`}
+                  className="py-2 text-center border border-[#E7E8F1] bg-white text-xs font-bold text-[#171B35] rounded-xl"
+                >
+                  Dossier &rarr;
+                </Link>
+                {iss.outstandingQuantity > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenReturnModal(iss)}
+                    className="py-2 bg-gradient-to-r from-[#059669] to-[#10B981] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+                  >
+                    Receive Return
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Structured Row & Column Return Table (Tablet & Desktop) */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="bg-[#FAF9FF] border-b border-[#E2DCFD] divide-x divide-[#ECE9FA] text-[#5A607F] font-bold uppercase tracking-wider text-[10px]">

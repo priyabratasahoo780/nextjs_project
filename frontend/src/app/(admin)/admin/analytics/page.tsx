@@ -243,11 +243,11 @@ export default function AdminAnalyticsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0 print:hidden">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full xl:w-auto shrink-0 print:hidden">
             <button
               type="button"
               onClick={handleExportCsvReport}
-              className="px-3.5 py-2.5 bg-white border border-[#E2DCFD] text-[#171B35] hover:border-[#6338E8] hover:text-[#6338E8] text-xs font-semibold rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="justify-center px-3.5 py-2.5 bg-white border border-[#E2DCFD] text-[#171B35] hover:border-[#6338E8] hover:text-[#6338E8] text-xs font-semibold rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -258,7 +258,7 @@ export default function AdminAnalyticsPage() {
             <button
               type="button"
               onClick={handlePrintReport}
-              className="px-3.5 py-2.5 bg-white border border-[#E2DCFD] text-[#171B35] hover:bg-[#FAF8FF] hover:border-[#6338E8] text-xs font-semibold rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="justify-center px-3.5 py-2.5 bg-white border border-[#E2DCFD] text-[#171B35] hover:bg-[#FAF8FF] hover:border-[#6338E8] text-xs font-semibold rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -268,7 +268,7 @@ export default function AdminAnalyticsPage() {
 
             <Link
               href="/admin/bookings"
-              className="px-4 py-2.5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] hover:-translate-y-0.5 text-white text-xs font-semibold rounded-xl shadow-md shadow-[#6338E8]/25 transition-all whitespace-nowrap cursor-pointer"
+              className="col-span-2 sm:col-span-1 text-center px-4 py-2.5 bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] hover:-translate-y-0.5 text-white text-xs font-semibold rounded-xl shadow-md shadow-[#6338E8]/25 transition-all whitespace-nowrap cursor-pointer"
             >
               Audit Queue ({totalPending} Pending)
             </Link>

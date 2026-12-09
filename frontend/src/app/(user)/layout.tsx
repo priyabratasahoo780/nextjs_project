@@ -279,7 +279,7 @@ export default function UserLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F3FE] flex font-sans antialiased text-[#171B35] relative">
+    <div className="min-h-screen bg-[#F5F3FE] flex font-sans antialiased text-[#171B35] relative overflow-x-hidden">
       {/* Global Portal Wave Background Image */}
       <div
         aria-hidden="true"
@@ -445,7 +445,7 @@ export default function UserLayout({
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 w-full relative z-10">
         {/* Top Header Navbar */}
-        <header className="h-16 border-b border-white/70 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md bg-white/65">
+        <header className="h-16 border-b border-white/70 px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-30 backdrop-blur-md bg-white/65">
           {/* Left: Mobile Hamburger & Search Input */}
           <div className="flex items-center gap-3 min-w-0 flex-1 max-w-lg">
             {/* Hamburger button for Mobile / Tablet */}
@@ -573,23 +573,23 @@ export default function UserLayout({
           </div>
 
           {/* Right: Campus Dropdown, Notification Bell, + Book, Profile Avatar, Sign Out */}
-          <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
             {/* 1. Locked Registered University Badge (Shows ONLY the student's registered university) */}
             <div ref={campusRef} className="relative">
               <button
                 type="button"
                 onClick={() => setCampusDropdownOpen(!campusDropdownOpen)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F5F6FC] hover:bg-[#EEF0FA] border border-[#E7E8F1] text-[#171B35] rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 bg-[#F5F6FC] hover:bg-[#EEF0FA] border border-[#E7E8F1] text-[#171B35] rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer"
                 title="Registered University"
               >
-                <svg className="w-4 h-4 text-[#6338E8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <svg className="w-4 h-4 text-[#6338E8] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
-                <span className="max-w-[140px] sm:max-w-[220px] truncate">{currentUniversityName}</span>
+                <span className="max-w-[95px] sm:max-w-[200px] truncate">{currentUniversityName}</span>
               </button>
 
               {campusDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-in fade-in">
+                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-72 max-w-xs bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-modal-panel">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 font-bold text-[#171B35]">
                     <span>Registered University</span>
                     <span className="text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
@@ -635,7 +635,7 @@ export default function UserLayout({
 
               {/* Notification Popover Dropdown */}
               {notificationsOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-88 bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-in fade-in">
+                <div className="absolute -right-12 sm:right-0 mt-2 w-[calc(100vw-2rem)] sm:w-88 max-w-sm bg-white rounded-2xl shadow-xl border border-[#E7E8F1] p-3 text-xs z-50 animate-modal-panel">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 font-bold text-[#171B35]">
                     <div className="flex items-center gap-2">
                       <span>Notifications</span>
@@ -701,7 +701,7 @@ export default function UserLayout({
             {/* 3. Purple '+ Book' Action Button */}
             <Link
               href="/bookings/new"
-              className="px-4 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-md shadow-[#6338E8]/20 hover:shadow-lg hover:shadow-[#6338E8]/30 transition cursor-pointer flex items-center gap-1.5 shrink-0"
+              className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white text-xs font-bold rounded-xl shadow-md shadow-[#6338E8]/20 hover:shadow-lg hover:shadow-[#6338E8]/30 transition cursor-pointer flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap"
             >
               <span>+</span>
               <span>Book</span>
@@ -799,11 +799,11 @@ export default function UserLayout({
               )}
             </div>
 
-            {/* 5. Explicit Outlined 'Sign out' Button */}
+            {/* 5. Explicit Outlined 'Sign out' Button (desktop/tablet; mobile uses Profile Menu Sign Out) */}
             <button
               type="button"
               onClick={handleLogout}
-              className="text-xs text-[#171B35] hover:text-[#EF4444] font-semibold px-3.5 py-1.5 rounded-xl border border-[#E7E8F1] bg-white hover:bg-rose-50 hover:border-rose-200 transition cursor-pointer shrink-0 shadow-2xs"
+              className="hidden sm:inline-flex text-xs text-[#171B35] hover:text-[#EF4444] font-semibold px-3.5 py-1.5 rounded-xl border border-[#E7E8F1] bg-white hover:bg-rose-50 hover:border-rose-200 transition cursor-pointer shrink-0 shadow-2xs whitespace-nowrap"
               title="Sign out of account"
             >
               Sign out
