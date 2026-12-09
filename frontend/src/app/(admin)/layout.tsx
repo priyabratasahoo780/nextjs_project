@@ -161,15 +161,9 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F6FC] flex font-sans antialiased text-[#171B35] relative">
-      {/* Background Graphic Asset from public/admin.png across all Admin Portal pages */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 lg:left-64 pointer-events-none z-0 opacity-40 bg-top bg-no-repeat bg-cover"
-        style={{ backgroundImage: "url('/admin.png')" }}
-      />
-      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-purple-200/20 rounded-full blur-3xl pointer-events-none z-0" />
-      <div className="fixed top-[400px] left-0 lg:left-64 w-[400px] h-[400px] bg-purple-100/30 rounded-full blur-3xl pointer-events-none z-0" />
+    <div className="min-h-screen bg-[#F7F8FC] flex font-sans antialiased text-[#171B35] relative">
+      {/* Subtle Clean Ambient Glow */}
+      <div className="fixed top-0 right-0 w-[480px] h-[480px] bg-purple-100/25 rounded-full blur-3xl pointer-events-none z-0" />
 
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
@@ -296,14 +290,15 @@ export default function AdminLayout({
             </button>
 
             <div
-              className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F5F6FC] border border-[#E7E8F1] text-[#171B35] rounded-xl text-xs font-semibold shadow-2xs"
+              className="inline-flex items-center gap-2.5 text-[#171B35] text-xs sm:text-sm font-semibold"
               title={`Active Institutional Partition: ${adminUniversityName}`}
             >
-              <svg className="w-4 h-4 text-[#6338E8] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-              <span className="max-w-[160px] sm:max-w-[240px] truncate">{adminUniversityName}</span>
-              <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="w-7 h-7 rounded-lg bg-[#6338E8] text-white flex items-center justify-center shrink-0 shadow-xs shadow-[#6338E8]/25">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                </svg>
+              </span>
+              <span className="max-w-[180px] sm:max-w-[260px] truncate">{adminUniversityName}</span>
             </div>
 
             {/* Registration Code Pill */}
@@ -312,23 +307,28 @@ export default function AdminLayout({
                 type="button"
                 onClick={handleCopyCode}
                 title="Click to copy institution code"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border border-[#FDE68A] transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-[#F8F9FD] hover:bg-[#EDE9FE]/60 text-[#5A607F] border border-[#E7E8F1] transition cursor-pointer shrink-0"
               >
                 <span>{adminUniversityCode}</span>
-                <span className="font-sans font-semibold text-[10px] text-[#B45309]">
-                  {copiedCode ? 'Copied' : '(Copy)'}
+                <span className="font-sans font-medium text-[10px] text-[#737995]">
+                  {copiedCode ? '(Copied)' : '(Copy)'}
                 </span>
+                <svg className="w-3.5 h-3.5 text-[#8B93B0]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                </svg>
               </button>
             )}
-          </div>
 
-          {/* Right: System Live, Notification Bell, Avatar, Sign Out */}
-          <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
             {/* System Live Pill */}
-            <div className="inline-flex items-center gap-1.5 text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full font-bold shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="hidden md:inline-flex items-center gap-1.5 text-[11px] bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0] px-2.5 py-1 rounded-full font-semibold shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
               <span>System Live</span>
             </div>
+          </div>
+
+          {/* Right: Notification Bell, Avatar + Chevron, Outlined Sign Out */}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
 
             {/* Notification Bell */}
             <div className="relative" ref={notificationMenuRef}>
@@ -376,22 +376,25 @@ export default function AdminLayout({
               )}
             </div>
 
-            {/* Avatar Circle 'R' (Matching Image 2) */}
+            {/* Avatar Circle 'R' + Chevron (Matching Reference UI) */}
             <Link
               href="/admin/profile"
-              className="flex items-center gap-2 hover:opacity-90 transition"
+              className="flex items-center gap-1.5 hover:opacity-90 transition px-1 py-0.5 rounded-xl"
               title="Admin Profile"
             >
-              <div className="h-8 w-8 rounded-full bg-[#6338E8]/10 text-[#6338E8] flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs border border-[#6338E8]/20">
+              <div className="h-8 w-8 rounded-full bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center font-bold text-xs shrink-0 border border-[#DDD6FE]">
                 {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'A'}
               </div>
+              <svg className="w-3.5 h-3.5 text-[#737995]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
             </Link>
 
             {/* Sign Out Button */}
             <button
               type="button"
               onClick={handleLogout}
-              className="text-xs text-[#737995] hover:text-[#EF4444] font-bold px-2 py-1.5 rounded-xl hover:bg-rose-50 transition cursor-pointer"
+              className="text-xs text-[#171B35] hover:text-[#EF4444] font-semibold px-3.5 py-1.5 rounded-xl border border-[#E7E8F1] bg-white hover:bg-rose-50 hover:border-rose-200 transition cursor-pointer shadow-2xs"
             >
               Sign out
             </button>

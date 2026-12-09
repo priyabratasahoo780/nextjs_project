@@ -1,18 +1,23 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
 import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
+import { authStore } from '@/store/auth-store';
 import { Booking, BookingStatus } from '@/types/booking';
 import { ResourceCategory } from '@/types/resource';
-import { RESOURCE_CATEGORIES } from '@/lib/constants';
+import { RESOURCE_CATEGORIES, STANDARD_TIME_OPTIONS } from '@/lib/constants';
+import { getTodayIsoDate } from '@/lib/utils';
 import { SearchIcon, CalendarIcon, ClockIcon } from '@/components/ui/icons';
+
+type SortField = 'createdAt' | 'bookingReference' | 'userName' | 'resourceName' | 'date' | 'quantity' | 'purpose' | 'status';
 
 export default function AdminBookingsPage() {
   const [mounted, setMounted] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>(() => bookingStore.getAll());
   const [resources, setResources] = useState(() => resourceStore.getAll());
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Filter States
   const [search, setSearch] = useState('');
@@ -20,10 +25,24 @@ export default function AdminBookingsPage() {
   const [categoryFilter, setCategoryFilter] = useState<ResourceCategory | 'All'>('All');
   const [dateFilter, setDateFilter] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
+  const [sortField, setSortField] = useState<SortField>('createdAt');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  // Create Booking Modal State
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newBookingResourceId, setNewBookingResourceId] = useState('');
+  const [newBookingDate, setNewBookingDate] = useState(getTodayIsoDate());
+  const [newBookingStart, setNewBookingStart] = useState('09:00 AM');
+  const [newBookingEnd, setNewBookingEnd] = useState('12:00 PM');
+  const [newBookingQty, setNewBookingQty] = useState(1);
+  const [newBookingPurpose, setNewBookingPurpose] = useState('');
+  const [newBookingNotes, setNewBookingNotes] = useState('');
+  const [newBookingError, setNewBookingError] = useState<string | null>(null);
+  const [isCreatingBooking, setIsCreatingBooking] = useState(false);
 
   // Decision Modal
   const [selectedBookingForAction, setSelectedBookingForAction] = useState<{
@@ -42,9 +61,18 @@ export default function AdminBookingsPage() {
     const unsubBooking = bookingStore.subscribe(() => setBookings(bookingStore.getAll()));
     const unsubResource = resourceStore.subscribe((state) => setResources(state.resources));
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     return () => {
       unsubBooking();
       unsubResource();
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
@@ -153,12 +181,122 @@ export default function AdminBookingsPage() {
         return matchesSearch && matchesStatus && matchesCategory && matchesDate;
       })
       .sort((a, b) => {
-        if (sortBy === 'newest') {
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        const dir = sortDirection === 'asc' ? 1 : -1;
+        switch (sortField) {
+          case 'bookingReference':
+            return a.bookingReference.localeCompare(b.bookingReference) * dir;
+          case 'userName':
+            return (a.userName || '').localeCompare(b.userName || '') * dir;
+          case 'resourceName':
+            return (a.resourceName || '').localeCompare(b.resourceName || '') * dir;
+          case 'date':
+            return (a.date || '').localeCompare(b.date || '') * dir;
+          case 'quantity':
+            return (a.quantity - b.quantity) * dir;
+          case 'purpose':
+            return (a.purpose || '').localeCompare(b.purpose || '') * dir;
+          case 'status':
+            return (a.status || '').localeCompare(b.status || '') * dir;
+          case 'createdAt':
+          default:
+            return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
         }
-        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       });
-  }, [bookings, search, statusFilter, categoryFilter, dateFilter, sortBy]);
+  }, [bookings, search, statusFilter, categoryFilter, dateFilter, sortField, sortDirection]);
+
+  const handleSortColumn = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+    setCurrentPage(1);
+  };
+
+  const handleExportCsv = () => {
+    const headers = ['Reference', 'Student / User', 'Email', 'Resource', 'Category', 'Date', 'Start Time', 'End Time', 'Quantity', 'Purpose', 'Status'];
+    const escapeCsv = (val: string | number | undefined) => {
+      const str = String(val ?? '');
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+    const rows = filteredBookings.map((b) =>
+      [
+        b.bookingReference,
+        b.userName,
+        b.userEmail,
+        b.resourceName,
+        b.category,
+        b.date,
+        b.startTime,
+        b.endTime,
+        b.quantity,
+        b.purpose,
+        b.status,
+      ]
+        .map(escapeCsv)
+        .join(',')
+    );
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `booking-requests-${getTodayIsoDate()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${filteredBookings.length} booking request(s) to CSV.`);
+  };
+
+  const handleOpenCreateModal = () => {
+    const firstActive = resources.find((r) => r.status === 'Available') || resources[0];
+    setNewBookingResourceId(firstActive?.id || '');
+    setNewBookingDate(getTodayIsoDate());
+    setNewBookingStart('09:00 AM');
+    setNewBookingEnd('12:00 PM');
+    setNewBookingQty(1);
+    setNewBookingPurpose('');
+    setNewBookingNotes('');
+    setNewBookingError(null);
+    setCreateModalOpen(true);
+  };
+
+  const handleCreateBookingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNewBookingError(null);
+    if (!newBookingResourceId) {
+      setNewBookingError('Please select a campus resource first.');
+      return;
+    }
+    if (!newBookingPurpose.trim()) {
+      setNewBookingError('Please enter a brief booking purpose.');
+      return;
+    }
+    setIsCreatingBooking(true);
+    const user = authStore.getState().user;
+    const res = await bookingStore.createBookingAsync({
+      resourceId: newBookingResourceId,
+      date: newBookingDate,
+      startTime: newBookingStart,
+      endTime: newBookingEnd,
+      quantity: newBookingQty,
+      purpose: newBookingPurpose.trim(),
+      notes: newBookingNotes.trim() || undefined,
+      userId: user?.id,
+      userName: user?.name,
+      userEmail: user?.email,
+      department: user?.department,
+    });
+    setIsCreatingBooking(false);
+    if (!res.success) {
+      setNewBookingError(res.error || 'Unable to submit booking request.');
+      return;
+    }
+    setCreateModalOpen(false);
+    showToast(`Booking ${res.booking?.bookingReference || ''} created successfully!`);
+  };
 
   const handleResetFilters = () => {
     setSearch('');
@@ -166,6 +304,8 @@ export default function AdminBookingsPage() {
     setCategoryFilter('All');
     setDateFilter('');
     setSortBy('newest');
+    setSortField('createdAt');
+    setSortDirection('desc');
     setCurrentPage(1);
   };
 
@@ -202,117 +342,193 @@ export default function AdminBookingsPage() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-1.5">
+          <span className="inline-block px-3 py-1 rounded-full bg-[#EDE9FE] text-[#6338E8] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider mb-2">
             ADMINISTRATIVE QUEUE
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight">
-            Booking Requests
+          <h1 className="text-2xl sm:text-[32px] font-bold text-[#171B35] tracking-tight leading-tight">
+            Booking{' '}
+            <span className="bg-gradient-to-r from-[#5B32E8] to-[#8B5CF6] bg-clip-text text-transparent">
+              Requests
+            </span>
           </h1>
           <p className="text-xs sm:text-sm text-[#737995] font-normal mt-1">
             Review user requests, evaluate inventory contention, and authorize equipment checkouts.
           </p>
         </div>
+
+        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-end">
+          <button
+            type="button"
+            onClick={handleOpenCreateModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#6338E8] hover:bg-[#5228D0] text-white text-xs font-semibold shadow-sm shadow-[#6338E8]/25 transition cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>New Booking</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-[#F5F6FC] border border-[#E7E8F1] text-[#171B35] text-xs font-semibold shadow-2xs transition cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5 text-[#5A607F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Export</span>
+          </button>
+        </div>
       </div>
 
+      {/* 5 Gradient-Tinted KPI Cards (Interactive Click-to-Filter) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs">
+        {/* Card 1: Total Requests */}
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('All');
+            setCurrentPage(1);
+          }}
+          className={`text-left p-4.5 rounded-2xl border bg-gradient-to-br from-[#F4F0FF] via-white to-white transition shadow-2xs hover:shadow-sm cursor-pointer ${
+            statusFilter === 'All' ? 'border-[#C4B5FD] ring-1 ring-[#6338E8]/15' : 'border-[#E7E5F8]'
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#8B5CF6] to-[#5B32E8] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6338E8]/25">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#EDE9FE] text-[#6338E8]">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#EDE9FE] text-[#6338E8]">
               All Time
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#171B35]">Total Requests</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{totalRequests}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#171B35]">Total Requests</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{totalRequests}</p>
           </div>
-        </div>
+        </button>
 
         {/* Card 2: Pending */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs">
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('Pending');
+            setCurrentPage(1);
+          }}
+          className={`text-left p-4.5 rounded-2xl border bg-gradient-to-br from-[#FFF9EB] via-white to-white transition shadow-2xs hover:shadow-sm cursor-pointer ${
+            statusFilter === 'Pending' ? 'border-[#FCD34D] ring-1 ring-amber-400/30' : 'border-[#FBEAD0]'
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FBBF24] to-[#D97706] text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/25">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#D97706]">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-[#FEF3C7] text-[#B45309]">
               {pendingPercent}%
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#171B35]">Pending</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{pendingCount}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#171B35]">Pending</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{pendingCount}</p>
           </div>
-        </div>
+        </button>
 
         {/* Card 3: Approved */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs">
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('Approved');
+            setCurrentPage(1);
+          }}
+          className={`text-left p-4.5 rounded-2xl border bg-gradient-to-br from-[#ECFDF5] via-white to-white transition shadow-2xs hover:shadow-sm cursor-pointer ${
+            statusFilter === 'Approved' ? 'border-[#6EE7B7] ring-1 ring-emerald-400/30' : 'border-[#D1FADF]'
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#34D399] to-[#059669] text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/25">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#DCFCE7] text-[#16A34A]">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-[#DCFCE7] text-[#15803D]">
               {approvedPercent}%
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#171B35]">Approved</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{approvedCount}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#171B35]">Approved</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{approvedCount}</p>
           </div>
-        </div>
+        </button>
 
         {/* Card 4: Rejected */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs">
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('Rejected');
+            setCurrentPage(1);
+          }}
+          className={`text-left p-4.5 rounded-2xl border bg-gradient-to-br from-[#FFF1F2] via-white to-white transition shadow-2xs hover:shadow-sm cursor-pointer ${
+            statusFilter === 'Rejected' ? 'border-[#FDA4AF] ring-1 ring-rose-400/30' : 'border-[#FECDD3]'
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-[#FFE4E6] text-[#E11D48] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FB7185] to-[#E11D48] text-white flex items-center justify-center shrink-0 shadow-sm shadow-rose-500/25">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFE4E6] text-[#E11D48]">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-[#FFE4E6] text-[#BE123C]">
               {rejectedPercent}%
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#171B35]">Rejected</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{rejectedCount}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#171B35]">Rejected</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{rejectedCount}</p>
           </div>
-        </div>
+        </button>
 
         {/* Card 5: Completed */}
-        <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs">
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('Completed');
+            setCurrentPage(1);
+          }}
+          className={`text-left p-4.5 rounded-2xl border bg-gradient-to-br from-[#EFF6FF] via-white to-white transition shadow-2xs hover:shadow-sm cursor-pointer ${
+            statusFilter === 'Completed' ? 'border-[#93C5FD] ring-1 ring-blue-400/30' : 'border-[#DBEAFE]'
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-[#DBEAFE] text-[#2563EB] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#60A5FA] to-[#2563EB] text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/25">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#DBEAFE] text-[#2563EB]">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-[#DBEAFE] text-[#1D4ED8]">
               {completedPercent}%
             </span>
           </div>
-          <div className="mt-3">
-            <p className="text-xs font-bold text-[#171B35]">Completed</p>
-            <p className="text-2xl font-black text-[#171B35] mt-0.5">{completedCount}</p>
+          <div className="mt-3.5">
+            <p className="text-xs font-semibold text-[#171B35]">Completed</p>
+            <p className="text-2xl font-bold tabular-nums text-[#171B35] mt-0.5">{completedCount}</p>
           </div>
-        </div>
+        </button>
       </div>
 
       <div className="bg-white p-4.5 rounded-2xl border border-[#E7E8F1] shadow-2xs space-y-3.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 text-xs">
           <div className="relative lg:col-span-5">
             <input
+              ref={searchInputRef}
               type="text"
               value={search}
               onChange={(e) => {
@@ -320,11 +536,14 @@ export default function AdminBookingsPage() {
                 setCurrentPage(1);
               }}
               placeholder="Search by reference (RHB-...), student name, or email..."
-              className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] placeholder-[#737995] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
+              className="w-full pl-9 pr-12 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] placeholder-[#737995] bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
             />
             <div className="absolute left-3 top-3 text-[#737995] pointer-events-none">
               <SearchIcon size={15} />
             </div>
+            <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold text-[#737995] bg-white border border-[#E7E8F1] rounded-md absolute right-2.5 top-2.5 pointer-events-none">
+              ⌘K
+            </kbd>
           </div>
 
           <div className="relative lg:col-span-3">
@@ -368,7 +587,13 @@ export default function AdminBookingsPage() {
           <div className="relative lg:col-span-2">
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as 'newest' | 'oldest')}
+              onChange={(e) => {
+                const next = e.target.value as 'newest' | 'oldest';
+                setSortBy(next);
+                setSortField('createdAt');
+                setSortDirection(next === 'newest' ? 'desc' : 'asc');
+                setCurrentPage(1);
+              }}
               className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition appearance-none cursor-pointer"
             >
               <option value="newest">Sort: Newest</option>
@@ -509,13 +734,33 @@ export default function AdminBookingsPage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-[#FAFBFD] text-[#737995] uppercase font-bold text-[11px] border-b border-[#E7E8F1] tracking-wider">
               <tr>
-                <th className="px-5 py-3.5">REFERENCE</th>
-                <th className="px-5 py-3.5">STUDENT / USER</th>
-                <th className="px-5 py-3.5">RESOURCE &amp; CATEGORY</th>
-                <th className="px-5 py-3.5">DATE &amp; TIME</th>
-                <th className="px-5 py-3.5">QTY</th>
-                <th className="px-5 py-3.5">PURPOSE</th>
-                <th className="px-5 py-3.5">STATUS</th>
+                {[
+                  { key: 'bookingReference' as SortField, label: 'REFERENCE' },
+                  { key: 'userName' as SortField, label: 'STUDENT / USER' },
+                  { key: 'resourceName' as SortField, label: 'RESOURCE & CATEGORY' },
+                  { key: 'date' as SortField, label: 'DATE & TIME' },
+                  { key: 'quantity' as SortField, label: 'QTY' },
+                  { key: 'purpose' as SortField, label: 'PURPOSE' },
+                  { key: 'status' as SortField, label: 'STATUS' },
+                ].map((col) => {
+                  const isActive = sortField === col.key;
+                  return (
+                    <th key={col.key} className="px-5 py-3.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSortColumn(col.key)}
+                        className={`inline-flex items-center gap-1 uppercase tracking-wider font-bold text-[11px] transition cursor-pointer ${
+                          isActive ? 'text-[#6338E8]' : 'text-[#737995] hover:text-[#171B35]'
+                        }`}
+                      >
+                        <span>{col.label}</span>
+                        <svg className="w-3 h-3 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M7 15l5 5 5-5M7 9l5-5 5 5" />
+                        </svg>
+                      </button>
+                    </th>
+                  );
+                })}
                 <th className="px-5 py-3.5 text-right">ACTIONS</th>
               </tr>
             </thead>
@@ -523,21 +768,42 @@ export default function AdminBookingsPage() {
             <tbody className="divide-y divide-[#E7E8F1] text-[#171B35]">
               {paginatedBookings.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-12 text-center text-[#737995]">
-                    <div className="max-w-md mx-auto space-y-2">
-                      <div className="w-12 h-12 rounded-full bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center mx-auto mb-2 font-black text-base">
-                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  <td colSpan={8} className="py-16 px-6 text-center text-[#737995]">
+                    <div className="max-w-md mx-auto space-y-2.5 flex flex-col items-center">
+                      {/* Soft Lavender Calendar + Magnifying Glass Illustration matching Reference UI */}
+                      <div className="mb-1">
+                        <svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <circle cx="36" cy="36" r="30" fill="#F4F0FF" />
+                          <rect x="17" y="20" width="32" height="30" rx="5" fill="#FFFFFF" stroke="#A78BFA" strokeWidth="2" />
+                          <path d="M17 28H49" stroke="#C4B5FD" strokeWidth="2" />
+                          <rect x="24" y="16" width="3" height="6" rx="1.5" fill="#8B5CF6" />
+                          <rect x="39" y="16" width="3" height="6" rx="1.5" fill="#8B5CF6" />
+                          <circle cx="25" cy="34" r="1.5" fill="#C4B5FD" />
+                          <circle cx="31" cy="34" r="1.5" fill="#C4B5FD" />
+                          <circle cx="37" cy="34" r="1.5" fill="#C4B5FD" />
+                          <circle cx="25" cy="40" r="1.5" fill="#C4B5FD" />
+                          <circle cx="31" cy="40" r="1.5" fill="#C4B5FD" />
+                          <circle cx="44" cy="42" r="9" fill="#EDE9FE" stroke="#6338E8" strokeWidth="2.2" />
+                          <path d="M50.5 48.5L56 54" stroke="#6338E8" strokeWidth="2.5" strokeLinecap="round" />
+                          <path d="M55 18L56.2 20.8L59 22L56.2 23.2L55 26L53.8 23.2L51 22L53.8 20.8L55 18Z" fill="#C4B5FD" />
+                          <circle cx="15" cy="49" r="2" fill="#DDD6FE" />
                         </svg>
                       </div>
                       <p className="font-bold text-[#171B35] text-sm">No Booking Requests Found</p>
-                      <p className="text-xs">No reservations match the specified filter criteria.</p>
+                      <p className="text-xs text-[#737995] leading-relaxed">
+                        No reservations match the specified filter criteria.
+                        <br />
+                        Try adjusting your filters or search terms.
+                      </p>
                       <button
                         type="button"
                         onClick={handleResetFilters}
-                        className="mt-2 px-4 py-2 bg-[#6338E8] text-white rounded-xl text-xs font-bold transition hover:bg-[#5228D3]"
+                        className="mt-2 inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#6338E8] hover:bg-[#5228D0] text-white rounded-xl text-xs font-semibold shadow-sm shadow-[#6338E8]/25 transition cursor-pointer"
                       >
-                        Reset Filters
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Reset Filters</span>
                       </button>
                     </div>
                   </td>
@@ -860,6 +1126,157 @@ export default function AdminBookingsPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* New Booking Modal */}
+      {createModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <form
+            onSubmit={handleCreateBookingSubmit}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#E7E8F1] space-y-4 animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#EDE9FE] text-[#6338E8] text-[10px] font-bold uppercase tracking-wider">
+                  New Reservation
+                </span>
+                <h3 className="text-lg font-bold text-[#171B35] mt-1">
+                  Create Booking Request
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                className="p-1.5 rounded-xl text-[#737995] hover:text-[#171B35] hover:bg-[#F5F6FC] transition cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            {newBookingError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-semibold">
+                {newBookingError}
+              </div>
+            )}
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[#171B35] mb-1">Campus Resource *</label>
+                <select
+                  value={newBookingResourceId}
+                  onChange={(e) => setNewBookingResourceId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                >
+                  {resources.length === 0 ? (
+                    <option value="">No campus resources available yet</option>
+                  ) : (
+                    resources.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({r.category} • {r.availableQuantity}/{r.totalQuantity} avail)
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#171B35] mb-1">Booking Date *</label>
+                  <input
+                    type="date"
+                    min={getTodayIsoDate()}
+                    value={newBookingDate}
+                    onChange={(e) => setNewBookingDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#171B35] mb-1">Quantity *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={25}
+                    value={newBookingQty}
+                    onChange={(e) => setNewBookingQty(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#171B35] mb-1">Start Time *</label>
+                  <select
+                    value={newBookingStart}
+                    onChange={(e) => setNewBookingStart(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                  >
+                    {STANDARD_TIME_OPTIONS.slice(0, -1).map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#171B35] mb-1">End Time *</label>
+                  <select
+                    value={newBookingEnd}
+                    onChange={(e) => setNewBookingEnd(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                  >
+                    {STANDARD_TIME_OPTIONS.slice(1).map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#171B35] mb-1">Booking Purpose *</label>
+                <input
+                  type="text"
+                  value={newBookingPurpose}
+                  onChange={(e) => setNewBookingPurpose(e.target.value)}
+                  placeholder="e.g. Department Workshop or Lab Session"
+                  className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#171B35] mb-1">Notes (Optional)</label>
+                <input
+                  type="text"
+                  value={newBookingNotes}
+                  onChange={(e) => setNewBookingNotes(e.target.value)}
+                  placeholder="Pickup desk or accessory instructions"
+                  className="w-full px-3.5 py-2.5 border border-[#E7E8F1] rounded-xl font-medium text-[#171B35] bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                className="px-4 py-2 border border-[#E7E8F1] hover:bg-[#F5F6FC] text-[#171B35] text-xs font-semibold rounded-xl cursor-pointer transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isCreatingBooking || resources.length === 0}
+                className="px-5 py-2 bg-[#6338E8] hover:bg-[#5228D0] disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-xs cursor-pointer transition"
+              >
+                {isCreatingBooking ? 'Creating...' : 'Create Booking'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

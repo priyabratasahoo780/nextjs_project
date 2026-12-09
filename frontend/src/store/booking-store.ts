@@ -852,8 +852,8 @@ export const bookingStore = {
     notify();
 
     if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
-      if (token) {
+      const token = getAuthToken();
+      if (token && !booking.id.startsWith('BK-')) {
         fetch(`${API_URL}/bookings/${booking.id}/approve`, {
           method: 'PATCH',
           headers: {
@@ -890,8 +890,8 @@ export const bookingStore = {
     notify();
 
     if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
-      if (token) {
+      const token = getAuthToken();
+      if (token && !booking.id.startsWith('BK-')) {
         fetch(`${API_URL}/bookings/${booking.id}/reject`, {
           method: 'PATCH',
           headers: {
