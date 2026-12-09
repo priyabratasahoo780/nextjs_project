@@ -249,8 +249,8 @@ export default function AdminCalendarPage() {
         </div>
       )}
 
-      {/* 1. Campus Reservation Hero Banner (with generated campus illustration) */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#E5E2FA] bg-[#ECE8FE] shadow-2xs min-h-[124px] flex items-center">
+      {/* 1. Campus Reservation Hero Banner (with generated campus illustration & purple wave swoosh) */}
+      <div className="relative overflow-hidden rounded-2xl border border-[#E5E2FA] bg-[#ECE8FE] shadow-xs min-h-[126px] flex items-center">
         <div
           aria-hidden="true"
           className="hidden sm:block absolute inset-y-0 right-0 w-[68%] bg-cover bg-right bg-no-repeat"
@@ -258,11 +258,30 @@ export default function AdminCalendarPage() {
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#ECE8FE] via-[#F1EEFF]/92 to-transparent"
+          className="absolute inset-0 bg-gradient-to-r from-[#ECE8FE] via-[#EFEBFD]/94 to-transparent"
         />
+        {/* Decorative Purple Wave Swoosh matching Banner Reference */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 280 140"
+          fill="none"
+          className="hidden sm:block absolute inset-y-0 left-[38%] h-full w-48 pointer-events-none"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M40 140 C 75 85, 110 25, 185 0 L 210 0 C 135 30, 108 90, 82 140 Z"
+            fill="#A78BFA"
+            opacity="0.28"
+          />
+          <path
+            d="M20 140 C 55 110, 85 115, 112 140 Z"
+            fill="#6338E8"
+            opacity="0.85"
+          />
+        </svg>
 
         <div className="relative z-10 px-6 py-6 sm:px-7 sm:py-7 max-w-xl">
-          <span className="inline-block text-[11px] font-semibold text-[#5B32E8] bg-[#DCD4FE]/85 px-3 py-0.5 rounded-full">
+          <span className="inline-block text-[11px] font-semibold text-[#5B32E8] bg-[#E3DCFE]/95 px-3 py-0.5 rounded-full">
             Schedule &bull; Book &bull; Manage
           </span>
           <h1 className="text-2xl sm:text-[28px] font-bold text-[#171B35] tracking-tight mt-2 leading-tight">

@@ -161,11 +161,11 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F8FC] flex font-sans antialiased text-[#171B35] relative">
+    <div className="min-h-screen bg-[#F5F3FE] flex font-sans antialiased text-[#171B35] relative">
       {/* Admin Portal Global Background Image across all /admin pages */}
       <div
         aria-hidden="true"
-        className="fixed inset-0 lg:left-64 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-90"
+        className="fixed inset-0 lg:left-64 pointer-events-none z-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/images/admin-bg.jpg')" }}
       />
 
@@ -177,14 +177,14 @@ export default function AdminLayout({
         />
       )}
 
-      {/* Admin Light Frosted Lavender Sidebar */}
+      {/* Admin Light Frosted Lavender Sidebar (Matching Reference Mockup) */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-gradient-to-b from-white via-[#FAF9FF] to-[#EFEBFD] text-[#475569] flex flex-col shrink-0 border-r border-[#E7E5F8] shadow-[4px_0_24px_rgba(99,56,232,0.06)] select-none transition-transform duration-300 ease-in-out h-screen overflow-hidden ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-gradient-to-b from-white via-[#FCFBFD] to-[#F1EEFE] text-[#475569] flex flex-col shrink-0 border-r border-[#EAE7FA] shadow-[4px_0_24px_rgba(99,56,232,0.06)] select-none transition-transform duration-300 ease-in-out h-screen overflow-hidden ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Dynamic University Brand & Generated Crest Header */}
-        <div className="pt-5 pb-4 px-5 border-b border-[#EFEFF8] shrink-0 relative z-10 flex flex-col items-center text-center">
+        <div className="pt-6 pb-4 px-5 shrink-0 relative z-10 flex flex-col items-center text-center">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
@@ -197,8 +197,8 @@ export default function AdminLayout({
             </svg>
           </button>
 
-          <Link href="/admin/dashboard" className="flex flex-col items-center gap-2 min-w-0 w-full group">
-            <div className="w-14 h-14 rounded-2xl bg-white border border-[#E7E5F8] shadow-xs flex items-center justify-center overflow-hidden p-1.5 group-hover:scale-105 transition-transform duration-200">
+          <Link href="/admin/dashboard" className="flex flex-col items-center gap-1.5 min-w-0 w-full group">
+            <div className="w-12 h-12 flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-200">
               <img
                 src="/images/campus-crest-logo.jpg"
                 alt={adminUniversityName}
@@ -206,18 +206,15 @@ export default function AdminLayout({
               />
             </div>
             <div className="min-w-0 w-full px-1">
-              <span className="font-bold text-[#171B35] text-sm block leading-snug tracking-tight line-clamp-2">
+              <span className="font-bold text-[#171B35] text-[15px] block leading-snug tracking-tight line-clamp-2">
                 {adminUniversityName}
-              </span>
-              <span className="text-[10px] text-[#6338E8] font-semibold uppercase tracking-widest block mt-0.5">
-                Admin Portal
               </span>
             </div>
           </Link>
         </div>
 
         {/* Navigation Section */}
-        <div className="flex-1 px-3.5 py-4 overflow-y-auto space-y-1">
+        <div className="flex-1 px-3.5 py-2 overflow-y-auto space-y-1 relative z-10">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || (item.href !== '/admin/dashboard' && pathname.startsWith(item.href));
@@ -226,48 +223,64 @@ export default function AdminLayout({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group relative flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-200 ${
+                className={`group relative flex items-center gap-3 px-3 py-2 rounded-2xl text-xs font-semibold transition-all duration-200 ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#6338E8] to-[#7C4DFF] text-white shadow-md shadow-[#6338E8]/25'
-                    : 'text-[#475569] hover:text-[#6338E8] hover:bg-[#EDE9FE]/55'
+                    ? 'bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] text-white shadow-md shadow-[#6338E8]/30'
+                    : 'text-[#334155] hover:text-[#6338E8] hover:bg-[#EDE9FE]/55'
                 }`}
               >
-                <Icon
-                  size={17}
-                  className={`transition-transform duration-200 group-hover:scale-105 ${
-                    isActive ? 'text-white' : 'text-[#64748B] group-hover:text-[#6338E8]'
+                <span
+                  className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                    isActive
+                      ? 'bg-white/15 text-white'
+                      : 'text-[#6338E8]/85 group-hover:text-[#6338E8]'
                   }`}
-                />
+                >
+                  <Icon size={16} />
+                </span>
                 <span className="truncate tracking-wide">{item.label}</span>
               </Link>
             );
           })}
         </div>
 
-        {/* Bottom Promo Card + Dynamic University Copyright Footer */}
-        <div className="p-3.5 shrink-0 relative z-10 space-y-2.5">
-          <div className="bg-white/85 backdrop-blur-xs border border-[#E7E5F8] rounded-2xl p-4 text-center shadow-2xs space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#EDE9FE] to-[#DDD6FE] text-[#6338E8] flex items-center justify-center mx-auto shadow-xs">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        {/* Bottom Promo Card + Dynamic University Copyright + Bottom Wave */}
+        <div className="p-3.5 pb-4 shrink-0 relative z-10 space-y-2.5">
+          <div className="bg-white/85 backdrop-blur-xs border border-[#EAE7FA] rounded-2xl p-4 text-center shadow-xs space-y-2">
+            {/* Clean 3D-styled Calendar + Clock Icon */}
+            <div className="mx-auto w-12 h-11 flex items-center justify-center">
+              <svg width="46" height="42" viewBox="0 0 46 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4" y="6" width="32" height="28" rx="6" fill="#FFFFFF" stroke="#DDD6FE" strokeWidth="1.5" />
+                <path d="M4 12C4 8.68629 6.68629 6 10 6H30C33.3137 6 36 8.68629 36 12V15H4V12Z" fill="#6338E8" />
+                <rect x="11" y="3" width="3" height="6" rx="1.5" fill="#A78BFA" />
+                <rect x="26" y="3" width="3" height="6" rx="1.5" fill="#A78BFA" />
+                <rect x="9" y="19" width="4" height="3.5" rx="1" fill="#E9E5FF" />
+                <rect x="15.5" y="19" width="4" height="3.5" rx="1" fill="#E9E5FF" />
+                <rect x="22" y="19" width="4" height="3.5" rx="1" fill="#E9E5FF" />
+                <rect x="9" y="25" width="4" height="3.5" rx="1" fill="#E9E5FF" />
+                <rect x="15.5" y="25" width="4" height="3.5" rx="1" fill="#C4B5FD" />
+                <circle cx="34" cy="29" r="9" fill="#FFFFFF" stroke="#6338E8" strokeWidth="2.2" />
+                <path d="M34 25V29.5L36.8 31" stroke="#6338E8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
             <div>
               <p className="text-xs font-bold text-[#171B35] leading-tight">
-                Book Smart, Plan Better!
+                Book Smart,
+                <br />
+                Plan Better!
               </p>
-              <p className="text-[11px] text-[#737995] mt-0.5">
-                Your campus, your schedule.
+              <p className="text-[11px] text-[#737995] mt-1 leading-snug">
+                Your campus,
+                <br />
+                your schedule.
               </p>
             </div>
             <Link
               href="/admin/settings"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#6338E8] to-[#7C4DFF] hover:from-[#5228D0] hover:to-[#6338E8] text-white text-[11px] font-semibold shadow-sm shadow-[#6338E8]/25 transition"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#5B32E8] to-[#7C4DFF] hover:from-[#4C24D0] hover:to-[#6338E8] text-white text-[11px] font-semibold shadow-sm shadow-[#6338E8]/25 transition"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
               </svg>
               <span>Need Help ?</span>
             </Link>
@@ -277,11 +290,23 @@ export default function AdminLayout({
             &copy; {new Date().getFullYear()} {adminUniversityName}
           </p>
         </div>
+
+        {/* Subtle Lavender Decorative Wave at Bottom of Sidebar */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 256 44"
+          fill="none"
+          className="absolute bottom-0 left-0 right-0 w-full h-11 pointer-events-none z-0 opacity-75"
+          preserveAspectRatio="none"
+        >
+          <path d="M0 24 C 64 4, 128 40, 256 12 L 256 44 L 0 44 Z" fill="#E3DBFE" />
+          <path d="M0 34 C 85 16, 175 46, 256 26 L 256 44 L 0 44 Z" fill="#D5C8FD" opacity="0.65" />
+        </svg>
       </aside>
 
       <div className="hidden lg:block w-64 shrink-0" />
       <div className="flex-1 flex flex-col min-w-0 relative z-10">
-        <header className="h-16 bg-white border-b border-[#E7E8F1] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md bg-white/95">
+        <header className="h-16 border-b border-white/70 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md bg-white/65">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
