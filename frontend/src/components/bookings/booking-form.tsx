@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { resourceStore } from '@/store/resource-store';
-import { bookingStore } from '@/store/booking-store';
+import { resourceStore, fetchResourcesFromApi } from '@/store/resource-store';
+import { bookingStore, fetchBookingsFromApi } from '@/store/booking-store';
 import { authStore } from '@/store/auth-store';
 import { Resource } from '@/types/resource';
 import { Booking, AvailabilityResult, AlternativeSlotSuggestion } from '@/types/booking';
@@ -81,6 +81,8 @@ export default function BookingForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    fetchResourcesFromApi();
+    fetchBookingsFromApi();
     const unsub = resourceStore.subscribe(() => {
       const all = resourceStore.getAll();
       setResources(all);
@@ -187,7 +189,7 @@ export default function BookingForm({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
@@ -231,7 +233,7 @@ export default function BookingForm({
       });
 
       // 2. Submit the booking request
-      const res = bookingStore.createBooking({
+      const res = await bookingStore.createBookingAsync({
         resourceId: newCustomResource.id,
         resourceName: newCustomResource.name,
         resourceImageUrl: customItemImage,
@@ -281,7 +283,7 @@ export default function BookingForm({
     setIsSubmitting(true);
 
     const currentUser = authStore.getState().user;
-    const res = bookingStore.createBooking({
+    const res = await bookingStore.createBookingAsync({
       resourceId: selectedResourceId,
       resourceName: selectedResource?.name,
       date,
@@ -385,79 +387,81 @@ export default function BookingForm({
         </div>
       )}
 
-      {/* 1. Select Resource Category (Matching Image 2) */}
-      <div className="space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
-              <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                <polyline points="2 17 12 22 22 17" />
-                <polyline points="2 12 12 17 22 12" />
+      {/* 1. Select Resource Category (Shown when browsing catalogue) */}
+      {!isCustomMode && (
+        <div className="space-y-3.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6338E8] flex items-center justify-center shrink-0">
+                <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                  <polyline points="2 17 12 22 22 17" />
+                  <polyline points="2 12 12 17 22 12" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-[#171B35]">Select Resource Category</h3>
+                <p className="text-xs text-[#737995]">Filter campus assets by category or keyword.</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsCustomMode(true)}
+              className="px-3.5 py-1.5 rounded-xl border border-[#E7E8F1] hover:border-[#6338E8] text-[#6338E8] font-bold text-xs bg-white transition shadow-2xs cursor-pointer flex items-center gap-1.5"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+              <span>Request Custom Item</span>
+            </button>
+          </div>
+
+          {/* Category search/type input */}
+          <div className="relative">
+            <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#171B35]">Select Resource Category</h3>
-              <p className="text-xs text-[#737995]">Choose a category to browse available resources.</p>
-            </div>
+            <input
+              type="text"
+              value={categorySearchText}
+              onChange={(e) => setCategorySearchText(e.target.value)}
+              placeholder="Filter by category, equipment name, or room..."
+              className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] placeholder-[#737995] bg-[#F8F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
+            />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsCustomMode(!isCustomMode)}
-            className="px-3.5 py-1 rounded-xl border border-[#E7E8F1] hover:border-[#6338E8] text-[#6338E8] font-bold text-xs bg-white transition shadow-2xs cursor-pointer flex items-center gap-1.5"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
-            <span>{isCustomMode ? 'Pick from Catalogue' : 'Write or Custom Item'}</span>
-          </button>
-        </div>
+          {/* Category Filter Pills (Vector SVGs only, No Emojis) */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-1">
+            {CATEGORY_ITEMS.map((item) => {
+              const isActive =
+                item.id === 'all'
+                  ? selectedCategory === 'All'
+                  : selectedCategory.toLowerCase() === item.name.toLowerCase();
 
-        {/* Category search/type input */}
-        <div className="relative">
-          <div className="absolute left-3.5 top-2.5 text-[#737995] pointer-events-none">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(item.id === 'all' ? 'All' : item.name)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-2 ${
+                    isActive
+                      ? 'bg-[#6338E8] text-white shadow-sm shadow-[#6338E8]/30'
+                      : 'bg-white hover:bg-slate-50 text-[#171B35] border border-[#E7E8F1]'
+                  }`}
+                >
+                  <span className={isActive ? 'text-white' : 'text-[#737995]'}>
+                    {renderCategoryIcon(item.id === 'all' ? 'all' : item.name)}
+                  </span>
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
           </div>
-          <input
-            type="text"
-            value={categorySearchText}
-            onChange={(e) => setCategorySearchText(e.target.value)}
-            placeholder="Type your category (e.g. Cameras, Laptops, Drones, Audio) or pick from list..."
-            className="w-full pl-9 pr-4 py-2.5 border border-[#E7E8F1] rounded-xl text-xs sm:text-sm text-[#171B35] placeholder-[#737995] bg-[#F5F6FC] focus:outline-none focus:ring-2 focus:ring-[#6338E8]/20 focus:border-[#6338E8] transition"
-          />
         </div>
-
-        {/* Category Filter Pills (Vector SVGs only, No Emojis) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-1">
-          {CATEGORY_ITEMS.map((item) => {
-            const isActive =
-              item.id === 'all'
-                ? selectedCategory === 'All'
-                : selectedCategory.toLowerCase() === item.name.toLowerCase();
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSelectedCategory(item.id === 'all' ? 'All' : item.name)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-2 ${
-                  isActive
-                    ? 'bg-[#6338E8] text-white shadow-sm shadow-[#6338E8]/30'
-                    : 'bg-white hover:bg-slate-50 text-[#171B35] border border-[#E7E8F1]'
-                }`}
-              >
-                <span className={isActive ? 'text-white' : 'text-[#737995]'}>
-                  {renderCategoryIcon(item.id === 'all' ? 'all' : item.name)}
-                </span>
-                <span>{item.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      )}
 
       {/* 2. Select Resource / Equipment Kit * (Matching Image 2 + Custom Item Option) */}
       <div className="space-y-3 pt-2">

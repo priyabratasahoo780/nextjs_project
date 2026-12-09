@@ -26,10 +26,11 @@ export default function ResourcesPage() {
   // Quick Reserve Modal State
   const [quickBookResource, setQuickBookResource] = useState<Resource | null>(null);
   const [quickDate, setQuickDate] = useState(() => getTomorrowIsoDate());
-  const [quickStartTime, setQuickStartTime] = useState('09:00');
-  const [quickEndTime, setQuickEndTime] = useState('12:00');
+  const [quickStartTime, setQuickStartTime] = useState('09:00 AM');
+  const [quickEndTime, setQuickEndTime] = useState('12:00 PM');
   const [quickQty, setQuickQty] = useState(1);
   const [quickPurpose, setQuickPurpose] = useState('Academic Project & Lab Session');
+  const [quickSubmitting, setQuickSubmitting] = useState(false);
   const [quickBookingSuccess, setQuickBookingSuccess] = useState<string | null>(null);
   const [quickBookingError, setQuickBookingError] = useState<string | null>(null);
 
@@ -83,14 +84,15 @@ export default function ResourcesPage() {
   const inUseCount = Math.max(0, totalAssetsCount - availableNowCount);
   const maintenanceCount = allStoreResources.filter((r) => r.status === 'Maintenance').length;
 
-  const handleQuickBookSubmit = (e: React.FormEvent) => {
+  const handleQuickBookSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quickBookResource) return;
+    if (!quickBookResource || quickSubmitting) return;
     setQuickBookingError(null);
+    setQuickSubmitting(true);
 
     const currentUser = authStore.getState().user;
 
-    const result = bookingStore.createBooking({
+    const result = await bookingStore.createBookingAsync({
       resourceId: quickBookResource.id,
       resourceName: quickBookResource.name,
       userId: currentUser?.id,
@@ -103,6 +105,8 @@ export default function ResourcesPage() {
       quantity: Number(quickQty),
       purpose: quickPurpose,
     });
+
+    setQuickSubmitting(false);
 
     if (result.success && result.booking) {
       setQuickBookingSuccess(result.booking.bookingReference);
@@ -542,9 +546,10 @@ export default function ResourcesPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 bg-[#6338E8] hover:bg-[#5228D3] text-white font-bold rounded-xl shadow-md shadow-[#6338E8]/25 transition cursor-pointer"
+                    disabled={quickSubmitting}
+                    className="px-5 py-2 bg-[#6338E8] hover:bg-[#5228D3] disabled:opacity-50 text-white font-bold rounded-xl shadow-md shadow-[#6338E8]/25 transition cursor-pointer"
                   >
-                    Confirm Booking
+                    {quickSubmitting ? 'Confirming...' : 'Confirm Booking'}
                   </button>
                 </div>
               </form>

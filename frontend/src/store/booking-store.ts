@@ -19,6 +19,7 @@ import {
   to12HourTime,
   isDemoAccount,
   getCategoryFallbackImage,
+  getTodayIsoDate,
 } from '../lib/utils';
 
 const API_URL = API_BASE_URL;
@@ -47,6 +48,40 @@ function getAuthToken(): string | null {
     // ignore
   }
   return null;
+}
+
+function mapApiBookingToFrontend(b: any): Booking {
+  return {
+    id: b._id || b.id,
+    bookingReference: b.bookingReference,
+    resourceId: typeof b.resourceId === 'object' ? b.resourceId?._id : b.resourceId,
+    resourceName: b.resourceName,
+    category: b.category,
+    resourceImageUrl:
+      b.resourceImageUrl ||
+      (typeof b.resourceId === 'object' && b.resourceId?.images?.[0]) ||
+      getCategoryFallbackImage(b.category, b.resourceName),
+    userId: typeof b.userId === 'object' ? b.userId?._id : b.userId,
+    userName: b.userName,
+    userEmail: b.userEmail,
+    department: b.department || '',
+    date: b.bookingDate ? new Date(b.bookingDate).toISOString().split('T')[0] : b.date,
+    startTime: to12HourTime(b.startTime),
+    endTime: to12HourTime(b.endTime),
+    quantity: b.requestedQuantity || b.quantity,
+    purpose: b.purpose,
+    notes: b.notes,
+    status: (b.status
+      ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase()
+      : 'Pending') as BookingStatus,
+    adminNotes: b.adminNotes,
+    location: b.location || 'Campus Facilities',
+    createdAt: b.createdAt || new Date().toISOString(),
+    updatedAt: b.updatedAt || new Date().toISOString(),
+    issuedAt: b.issuedAt,
+    expectedReturnDate: b.expectedReturnDate,
+    actualReturnDate: b.actualReturnDate,
+  };
 }
 
 let inFlightBookingSync: Promise<void> | null = null;
@@ -90,37 +125,7 @@ export async function fetchBookingsFromApi(): Promise<void> {
       const json = await res.json();
       const remoteBookings = json?.data?.bookings;
       if (Array.isArray(remoteBookings)) {
-        const mappedBookings: Booking[] = remoteBookings.map((b: any) => ({
-          id: b._id || b.id,
-          bookingReference: b.bookingReference,
-          resourceId: typeof b.resourceId === 'object' ? b.resourceId?._id : b.resourceId,
-          resourceName: b.resourceName,
-          category: b.category,
-          resourceImageUrl:
-            b.resourceImageUrl ||
-            (typeof b.resourceId === 'object' && b.resourceId?.images?.[0]) ||
-            getCategoryFallbackImage(b.category, b.resourceName),
-          userId: typeof b.userId === 'object' ? b.userId?._id : b.userId,
-          userName: b.userName,
-          userEmail: b.userEmail,
-          department: b.department || '',
-          date: b.bookingDate ? new Date(b.bookingDate).toISOString().split('T')[0] : b.date,
-          startTime: to12HourTime(b.startTime),
-          endTime: to12HourTime(b.endTime),
-          quantity: b.requestedQuantity || b.quantity,
-          purpose: b.purpose,
-          notes: b.notes,
-          status: (b.status
-            ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase()
-            : 'Pending') as BookingStatus,
-          adminNotes: b.adminNotes,
-          location: b.location || 'Campus Facilities',
-          createdAt: b.createdAt || new Date().toISOString(),
-          updatedAt: b.updatedAt || new Date().toISOString(),
-          issuedAt: b.issuedAt,
-          expectedReturnDate: b.expectedReturnDate,
-          actualReturnDate: b.actualReturnDate,
-        }));
+        const mappedBookings: Booking[] = remoteBookings.map(mapApiBookingToFrontend);
 
         currentState = {
           ...currentState,
@@ -534,7 +539,7 @@ export const bookingStore = {
       return { success: false, error: 'Please specify the booking purpose.' };
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayIsoDate();
     if (input.date < todayStr) {
       return { success: false, error: 'Cannot book slots on past dates.' };
     }
@@ -563,7 +568,7 @@ export const bookingStore = {
     // Check Advance Horizon Guardrail
     const maxFutureDate = new Date();
     maxFutureDate.setDate(maxFutureDate.getDate() + maxAdvanceDays);
-    const maxFutureDateStr = maxFutureDate.toISOString().split('T')[0];
+    const maxFutureDateStr = `${maxFutureDate.getFullYear()}-${String(maxFutureDate.getMonth() + 1).padStart(2, '0')}-${String(maxFutureDate.getDate()).padStart(2, '0')}`;
     if (input.date > maxFutureDateStr) {
       return {
         success: false,
@@ -650,8 +655,8 @@ export const bookingStore = {
     notify();
 
     if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
-      if (token) {
+      const token = getAuthToken();
+      if (token && !newBooking.resourceId.startsWith('RES-')) {
         fetch(`${API_URL}/bookings`, {
           method: 'POST',
           headers: {
@@ -667,17 +672,119 @@ export const bookingStore = {
             purpose: newBooking.purpose,
             notes: newBooking.notes,
           }),
-        }).catch((e) => console.warn('Could not sync booking creation to backend', e));
+        })
+          .then(async (res) => {
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json?.data?._id) {
+              const mapped = mapApiBookingToFrontend(json.data);
+              currentState = {
+                ...currentState,
+                bookings: currentState.bookings.map((b) => (b.id === newBooking.id ? mapped : b)),
+              };
+              saveToStorage();
+              notify();
+            }
+          })
+          .catch(() => console.info('[ResourceHub] Background booking sync deferred.'));
       }
     }
 
     return { success: true, booking: newBooking };
   },
 
+  async createBookingAsync(
+    input: CreateBookingInput
+  ): Promise<{ success: boolean; booking?: Booking; error?: string }> {
+    if (!input.resourceId) {
+      return { success: false, error: 'Please choose a resource to book.' };
+    }
+    if (!input.date) {
+      return { success: false, error: 'Please choose a booking date.' };
+    }
+    if (!input.startTime || !input.endTime) {
+      return { success: false, error: 'Please select both start and end times.' };
+    }
+    if (parseTimeToMinutes(input.startTime) >= parseTimeToMinutes(input.endTime)) {
+      return { success: false, error: 'End time must be after start time.' };
+    }
+    if (!input.quantity || input.quantity <= 0) {
+      return { success: false, error: 'Quantity must be at least 1 unit.' };
+    }
+    if (!input.purpose || !input.purpose.trim()) {
+      return { success: false, error: 'Please specify the booking purpose.' };
+    }
+
+    const todayStr = getTodayIsoDate();
+    if (input.date < todayStr) {
+      return { success: false, error: 'Cannot book slots on past dates.' };
+    }
+
+    const token = getAuthToken();
+    const isRemoteResource = Boolean(token && input.resourceId && !input.resourceId.startsWith('RES-'));
+
+    if (typeof window !== 'undefined' && isRemoteResource) {
+      try {
+        const res = await fetch(`${API_URL}/bookings`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            resourceId: input.resourceId,
+            bookingDate: input.date,
+            startTime: to24HourTime(input.startTime),
+            endTime: to24HourTime(input.endTime),
+            requestedQuantity: input.quantity,
+            purpose: input.purpose.trim(),
+            notes: input.notes?.trim() || undefined,
+          }),
+        });
+
+        const text = await res.text();
+        let json: any = null;
+        try {
+          json = text ? JSON.parse(text) : null;
+        } catch {
+          json = null;
+        }
+
+        if (!res.ok) {
+          const msg =
+            Array.isArray(json?.errors) && json.errors.length > 0
+              ? json.errors.join(' | ')
+              : json?.message || `Unable to submit booking (HTTP ${res.status}).`;
+          return { success: false, error: msg };
+        }
+
+        if (json?.data) {
+          const created = mapApiBookingToFrontend(json.data);
+          currentState = {
+            ...currentState,
+            bookings: [created, ...currentState.bookings.filter((b) => b.id !== created.id)],
+          };
+          saveToStorage();
+          notify();
+          return { success: true, booking: created };
+        }
+      } catch {
+        // Fall through only for demo sessions when offline
+        if (!isDemoAccount(authStore.getState().user?.email)) {
+          return {
+            success: false,
+            error: 'Unable to reach booking server. Please verify your connection and try again.',
+          };
+        }
+      }
+    }
+
+    return this.createBooking(input);
+  },
+
   cancelBooking(id: string): boolean {
     const booking = this.getById(id);
     if (!booking) return false;
-
 
     if (booking.status === 'Completed') {
       return false;
@@ -697,12 +804,12 @@ export const bookingStore = {
     notify();
 
     if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
-      if (token) {
+      const token = getAuthToken();
+      if (token && !booking.id.startsWith('BK-')) {
         fetch(`${API_URL}/bookings/${booking.id}/cancel`, {
           method: 'PATCH',
           headers: { Authorization: `Bearer ${token}` },
-        }).catch((e) => console.warn('Could not sync booking cancellation to backend', e));
+        }).catch(() => console.info('[ResourceHub] Booking cancellation sync deferred.'));
       }
     }
 

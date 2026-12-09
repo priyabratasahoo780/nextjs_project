@@ -30,55 +30,28 @@ function NewBookingContent() {
         <BookingConfirmation booking={confirmedBooking} />
       ) : (
         <div className="space-y-6">
-          {/* 2. Page Header with Title & Step Progress Wizard (Matching Image 2) */}
+          {/* Page Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#EDE9FE] text-[#6338E8] text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-1.5">
-                RESOURCE BOOKING
+              <span className="inline-block px-3 py-1 rounded-full bg-[#EDE9FE] text-[#6338E8] text-[11px] font-bold uppercase tracking-wider mb-2">
+                Resource Booking
               </span>
-              <h1 className="text-2xl sm:text-3xl font-black text-[#171B35] tracking-tight">
-                Schedule Equipment / Resource
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#171B35] tracking-tight">
+                Schedule Equipment or Space
               </h1>
               <p className="text-xs sm:text-sm text-[#737995] font-normal mt-1">
-                Select an asset from the inventory pool, specify date & time windows, and verify real-time availability before booking.
+                Pick a campus asset, choose your date and time window, and submit your reservation request.
               </p>
             </div>
-
-            {/* 3-Step Wizard Indicator */}
-            <div className="flex items-center gap-3 shrink-0 self-start md:self-center">
-              {/* Step 1: Active */}
-              <div className="flex flex-col items-center">
-                <div className="w-8 h-8 rounded-full bg-[#6338E8] text-white flex items-center justify-center font-bold text-xs shadow-sm shadow-[#6338E8]/30">
-                  1
-                </div>
-                <span className="text-[10px] font-bold text-[#171B35] mt-1">Resource & Time</span>
-              </div>
-
-              {/* Connecting line */}
-              <div className="w-8 h-0.5 bg-[#E7E8F1] mb-3" />
-
-              {/* Step 2 */}
-              <div className="flex flex-col items-center">
-                <div className="w-8 h-8 rounded-full border border-[#E7E8F1] text-[#737995] flex items-center justify-center font-semibold text-xs bg-white">
-                  2
-                </div>
-                <span className="text-[10px] font-medium text-[#737995] mt-1">Details</span>
-              </div>
-
-              {/* Connecting line */}
-              <div className="w-8 h-0.5 bg-[#E7E8F1] mb-3" />
-
-              {/* Step 3 */}
-              <div className="flex flex-col items-center">
-                <div className="w-8 h-8 rounded-full border border-[#E7E8F1] text-[#737995] flex items-center justify-center font-semibold text-xs bg-white">
-                  3
-                </div>
-                <span className="text-[10px] font-medium text-[#737995] mt-1">Confirm</span>
-              </div>
-            </div>
+            <Link
+              href="/availability"
+              className="self-start md:self-auto px-4 py-2 border border-[#E7E8F1] hover:border-[#6338E8] bg-white rounded-xl text-xs font-bold text-[#171B35] hover:text-[#6338E8] transition shadow-2xs shrink-0"
+            >
+              View Live Slot Matrix &rarr;
+            </Link>
           </div>
 
-          {/* 3. Main Form Container Card (Matching Image 2) */}
+          {/* Main Form Container Card */}
           <div className="bg-white rounded-3xl border border-[#E7E8F1] p-6 sm:p-8 shadow-2xs space-y-6">
             <BookingForm
               initialResourceId={preselectedResourceId}
